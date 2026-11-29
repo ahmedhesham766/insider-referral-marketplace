@@ -23,7 +23,6 @@ import com.insider.referral.profile.ReferrerProfileRepository;
 import com.insider.referral.security.Hashing;
 import com.insider.referral.settings.SettingKey;
 import com.insider.referral.settings.SettingsService;
-import com.insider.referral.user.Role;
 import com.insider.referral.user.User;
 import com.insider.referral.user.UserRepository;
 
@@ -77,7 +76,6 @@ public class VerificationService {
         if (body.roleTitle() == null || body.roleTitle().isBlank()) throw ApiException.badRequest("ROLE_REQUIRED", "Role/title is required");
         rateLimiter.check("verify-otp:" + userId, 5, Duration.ofHours(1));
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
-        if (u.getRole() != Role.REFERRER) throw ApiException.forbidden("Only referrers get verified");
         ReferrerProfile p = referrers.findById(userId).orElseThrow(() -> ApiException.notFound("Referrer profile"));
         Company company = companyService.findOrCreate(body.companyName());
 

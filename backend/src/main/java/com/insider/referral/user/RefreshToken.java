@@ -17,5 +17,8 @@ public class RefreshToken {
     private String tokenHash;
     private Instant expiresAt;
     private boolean revoked;
+    /** The role this session acts as (a user may hold both CANDIDATE and REFERRER). */
+    @Enumerated(EnumType.STRING)
+    private Role role;
     private Instant createdAt;
 }

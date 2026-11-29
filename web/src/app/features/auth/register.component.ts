@@ -24,6 +24,7 @@ import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
           <legend style="font-weight:600;margin-bottom:.3rem">{{ 'auth.iAm' | t }}</legend>
           <label class="inline"><input type="radio" formControlName="role" value="CANDIDATE"> {{ 'auth.roleCandidate' | t }}</label>
           <label class="inline"><input type="radio" formControlName="role" value="REFERRER"> {{ 'auth.roleReferrer' | t }}</label>
+          <span class="muted small">{{ 'auth.bothRolesHint' | t }}</span>
         </fieldset>
 
         <label>{{ 'auth.fullName' | t }} <input formControlName="fullName" autocomplete="name"></label>

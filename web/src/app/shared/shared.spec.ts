@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, UrlTree } from '@angular/router';
+import { Observable, firstValueFrom } from 'rxjs';
 import { PublicReferrer } from '../core/api.models';
 import { roleGuard } from '../core/guards';
 import { I18n } from '../core/i18n/i18n.service';
@@ -40,6 +41,19 @@ describe('roleGuard', () => {
   it('sends guests to login', () => expect(run(null, 'CANDIDATE')).toBe('/login'));
   it('keeps other roles out', () =>
     expect(run({ id: 1, role: 'CANDIDATE' }, 'ADMIN')).toBe('/opportunities'));
+  it('keeps a single-role user out of the other role', () =>
+    expect(run({ id: 3, role: 'CANDIDATE', roles: ['CANDIDATE'] }, 'REFERRER')).toBe('/opportunities'));
+
+  it('switches a user who holds both roles to the one the page needs', async () => {
+    const result = run({ id: 4, role: 'CANDIDATE', roles: ['CANDIDATE', 'REFERRER'] }, 'REFERRER') as unknown as Observable<boolean>;
+    const done = firstValueFrom(result);
+    const http = TestBed.inject(HttpTestingController);
+    const req = http.expectOne('/api/v1/auth/switch-role');
+    expect(req.request.body).toEqual({ role: 'REFERRER' });
+    req.flush({ accessToken: 'a', expiresIn: 900, user: { id: 4, role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER'], email: 'x', locale: 'ar' } });
+    expect(await done).toBeTrue();
+  });
+
   it('lets the right role in', () =>
     expect(run({ id: 2, role: 'REFERRER' }, 'REFERRER')).toBeTrue());
 });

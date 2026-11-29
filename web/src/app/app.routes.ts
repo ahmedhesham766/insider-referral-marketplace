@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, roleGuard } from './core/guards';
+import { authGuard, guestGuard, requestSideGuard, roleGuard } from './core/guards';
 
 export const routes: Routes = [
   { path: '', loadComponent: () => import('./features/common/landing.component').then(m => m.LandingComponent) },
@@ -9,7 +9,9 @@ export const routes: Routes = [
   { path: 'opportunities', loadComponent: () => import('./features/opportunities/opportunity-list.component').then(m => m.OpportunityListComponent) },
   { path: 'opportunities/:id', loadComponent: () => import('./features/opportunities/opportunity-detail.component').then(m => m.OpportunityDetailComponent) },
 
-  { path: 'requests/:id', canActivate: [authGuard], loadComponent: () => import('./features/requests/request-detail.component').then(m => m.RequestDetailComponent) },
+  { path: 'add-role', canActivate: [authGuard], loadComponent: () => import('./features/auth/add-role.component').then(m => m.AddRoleComponent) },
+
+  { path: 'requests/:id', canActivate: [authGuard, requestSideGuard], loadComponent: () => import('./features/requests/request-detail.component').then(m => m.RequestDetailComponent) },
   // deep links used by emails / push notifications land on the same page
   { path: 'requests/:id/chat', redirectTo: 'requests/:id' },
   { path: 'requests/:id/payment', redirectTo: 'requests/:id' },

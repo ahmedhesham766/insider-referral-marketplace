@@ -27,16 +27,20 @@ public final class AuthDtos {
 
     public record GoogleConfigResponse(String clientId) {}
 
+    /** Switch to a role; the profile for it is created on first use. */
+    public record SwitchRoleRequest(@NotNull Role role) {}
+
     public record LoginRequest(@NotBlank String email, @NotBlank String password) {}
 
     public record RefreshRequest(@NotBlank String refreshToken) {}
 
     public record TokenResponse(String accessToken, String refreshToken, long expiresIn, MeResponse user) {}
 
-    public record MeResponse(Long id, Role role, String email,
+    /** {@code role} is the role this session acts as; {@code roles} every role the user holds. */
+    public record MeResponse(Long id, Role role, java.util.List<Role> roles, String email,
                              String linkedinUrl, String locale) {
-        public static MeResponse of(User u) {
-            return new MeResponse(u.getId(), u.getRole(), u.getEmail(),
+        public static MeResponse of(User u, Role role, java.util.List<Role> roles) {
+            return new MeResponse(u.getId(), role, roles, u.getEmail(),
                     u.getLinkedinUrl(), u.getLocale());
         }
     }

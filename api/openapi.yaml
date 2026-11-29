@@ -84,6 +84,20 @@ paths:
         '200':
           description: The OAuth client id for the Google button, or null when Google sign-in is off.
           content: { application/json: { schema: { type: object, properties: { clientId: { type: string, nullable: true } } } } }
+  /api/v1/auth/switch-role:
+    post:
+      tags: [auth]
+      operationId: switchRole
+      description: >
+        Act as CANDIDATE or REFERRER. An account can hold both; the first switch to a role creates its
+        profile (a new referrer still needs LinkedIn verification). Returns tokens for that role; the
+        session keeps the role across refreshes and the next login starts in the role used last.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [role], properties: { role: { type: string, enum: [CANDIDATE, REFERRER] } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
+        '403': { $ref: '#/components/responses/Error' }
   /api/v1/auth/logout:
     post:
       tags: [auth]
@@ -689,6 +703,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         role: { $ref: '#/components/schemas/Role' }
+        roles: { type: array, items: { $ref: '#/components/schemas/Role' }, description: Every role the account holds }
         email: { type: string }
         linkedinUrl: { type: string }
         locale: { type: string }

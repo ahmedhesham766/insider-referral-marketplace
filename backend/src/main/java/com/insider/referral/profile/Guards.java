@@ -13,15 +13,22 @@ import com.insider.referral.user.UserRepository;
 public class Guards {
     private final UserRepository users;
     private final ReferrerProfileRepository referrers;
+    private final CandidateProfileRepository candidates;
 
-    public Guards(UserRepository users, ReferrerProfileRepository referrers) {
+    public Guards(UserRepository users, ReferrerProfileRepository referrers, CandidateProfileRepository candidates) {
         this.users = users;
         this.referrers = referrers;
+        this.candidates = candidates;
     }
 
     public User requireActiveUser(Long userId, Role role) {
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
-        if (u.getRole() != role) throw ApiException.forbidden("Only a " + role.name().toLowerCase() + " can do this");
+        boolean holds = switch (role) {
+            case CANDIDATE -> candidates.existsById(userId);
+            case REFERRER -> referrers.existsById(userId);
+            case ADMIN -> u.getRole() == Role.ADMIN;
+        };
+        if (!holds) throw ApiException.forbidden("Only a " + role.name().toLowerCase() + " can do this");
         if (u.getStatus() != User.Status.ACTIVE) throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_BLOCKED", "Account blocked");
         return u;
     }

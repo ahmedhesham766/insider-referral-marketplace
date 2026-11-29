@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { EMPTY, debounceTime, filter, interval, merge, startWith, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -25,6 +25,9 @@ import { Realtime } from './core/realtime.service';
     <header>
       <div class="bar">
         <a class="logo" routerLink="/">{{ 'app.name' | t }}</a>
+        @if (auth.role() === 'CANDIDATE' || auth.role() === 'REFERRER') {
+          <span class="badge" data-tone="muted">{{ 'mode.' + auth.role() | t }}</span>
+        }
         <nav>
           @switch (auth.role()) {
             @case ('CANDIDATE') {
@@ -60,6 +63,10 @@ import { Realtime } from './core/realtime.service';
                 {{ 'nav.notifications' | t }}@if (unread() > 0) {<span class="count">{{ unread() }}</span>}
               </a>
             }
+            @if (auth.role() === 'CANDIDATE' || auth.role() === 'REFERRER') {
+              <button class="secondary mode" (click)="switchMode()" [title]="'mode.' + auth.role() | t">
+                {{ modeLabel() | t }}</button>
+            }
             <button class="secondary" (click)="auth.logout()">{{ 'nav.logout' | t }}</button>
           } @else {
             <a routerLink="/login">{{ 'nav.login' | t }}</a>
@@ -81,6 +88,23 @@ export class AppComponent {
   private realtime = inject(Realtime);
   private destroyRef = inject(DestroyRef);
   unread = signal(0);
+
+  /** The other role: switch to it, or offer to add it. */
+  private otherRole = computed(() => (this.auth.role() === 'CANDIDATE' ? 'REFERRER' : 'CANDIDATE') as 'CANDIDATE' | 'REFERRER');
+  modeLabel = computed(() => {
+    const other = this.otherRole();
+    const has = this.auth.holds(other);
+    return other === 'REFERRER' ? (has ? 'mode.toReferrer' : 'mode.becomeReferrer') : (has ? 'mode.toCandidate' : 'mode.becomeCandidate');
+  });
+
+  switchMode() {
+    const other = this.otherRole();
+    if (!this.auth.holds(other)) {
+      this.router.navigate(['/add-role'], { queryParams: { to: other } });
+      return;
+    }
+    this.auth.switchRole(other).subscribe({ next: () => this.router.navigateByUrl(this.auth.homeFor()), error: () => {} });
+  }
 
   constructor() {
     // Unread badge. Live push over WebSocket comes with the chat phase; polling keeps it simple for now.

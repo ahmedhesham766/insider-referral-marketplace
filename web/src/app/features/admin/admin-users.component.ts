@@ -34,7 +34,7 @@ import { Toast, TrackRecordComponent } from '../../shared/shared';
             <tr>
               <td><a [routerLink]="['/admin/users', u.id]"><strong>{{ u.fullName || u.email }}</strong></a>
                 <div class="small muted" dir="ltr">{{ u.email }}</div></td>
-              <td class="small">{{ 'actor.' + u.role | t }}
+              <td class="small">@for (r of (u.roles ?? [u.role]); track r) { <span class="badge" data-tone="muted">{{ 'actor.' + r | t }}</span> }
                 @if (u.companyName) { <div class="muted">{{ u.roleTitle }} · {{ u.companyName }}</div> }</td>
               <td><span class="badge" [attr.data-tone]="u.status === 'BLOCKED' ? 'bad' : 'good'">{{ 'admin.userStatus.' + u.status | t }}</span></td>
             </tr>
@@ -77,10 +77,10 @@ export class AdminUsersComponent implements OnInit {
             <h1>{{ x.fullName || x.email }}</h1>
             <span class="badge" [attr.data-tone]="x.status === 'BLOCKED' ? 'bad' : 'good'">{{ 'admin.userStatus.' + x.status | t }}</span>
           </div>
-          <span class="muted">{{ 'actor.' + x.role | t }} · {{ 'admin.since' | t: { t: i18n.date(x.createdAt, false) } }}</span>
+          <span class="muted">@for (r of (x.roles ?? [x.role]); track r; let last = $last) {{{ 'actor.' + r | t }}@if (!last) { + }} · {{ 'admin.since' | t: { t: i18n.date(x.createdAt, false) } }}</span>
           <div class="small" dir="ltr">{{ x.email }}</div>
           @if (x.linkedinUrl) { <a class="small" [href]="'https://www.' + x.linkedinUrl" target="_blank" rel="noopener" dir="ltr">{{ x.linkedinUrl }} ↗</a> }
-          @if (x.role === 'REFERRER') {
+          @if ((x.roles ?? [x.role]).includes('REFERRER')) {
             <div class="small">{{ x.roleTitle }} · {{ x.companyName }} ·
               {{ x.verificationStatus }} · {{ (x.displayMode === 'ANONYMOUS' ? 'opp.anonymous' : 'admin.public') | t }}</div>
             @if (x.referrerStats) { <app-track [stats]="x.referrerStats" /> }

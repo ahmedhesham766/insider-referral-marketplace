@@ -3,6 +3,8 @@ package com.insider.referral.user;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -113,20 +115,24 @@ public class AuthService {
         u.setCreatedAt(now);
         users.save(u);
 
+        createProfile(u.getId(), role, fullName, now);
+        return u;
+    }
+
+    private void createProfile(Long userId, Role role, String fullName, Instant now) {
         if (role == Role.CANDIDATE) {
             CandidateProfile p = new CandidateProfile();
-            p.setUserId(u.getId());
+            p.setUserId(userId);
             p.setFullName(fullName.trim());
             p.setPointsBalance(settings.getInt(SettingKey.DAILY_POINTS));
             p.setPointsResetAt(now);
             candidates.save(p);
         } else {
             ReferrerProfile p = new ReferrerProfile();
-            p.setUserId(u.getId());
+            p.setUserId(userId);
             p.setFullName(fullName.trim());
             referrers.save(p);
         }
-        return u;
     }
 
     private static boolean isBlank(String s) { return s == null || s.isBlank(); }
@@ -159,7 +165,9 @@ public class AuthService {
         t.setRevoked(true);
         User u = users.findById(t.getUserId()).orElseThrow(() -> ApiException.notFound("User"));
         requireActive(u);
-        return issueTokens(u);
+        // keep acting as the same role the session had
+        Role role = t.getRole() != null && rolesOf(u).contains(t.getRole()) ? t.getRole() : u.getRole();
+        return issueTokens(u, role);
     }
 
     @Transactional
@@ -172,8 +180,36 @@ public class AuthService {
         refreshTokens.findByTokenHash(Hashing.sha256(refreshToken)).ifPresent(t -> refreshTokens.revokeAllForUser(t.getUserId()));
     }
 
-    public MeResponse me(Long userId) {
-        return MeResponse.of(users.findById(userId).orElseThrow(() -> ApiException.notFound("User")));
+    public MeResponse me(Long userId, Role activeRole) {
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        return MeResponse.of(u, activeRole, rolesOf(u));
+    }
+
+    /**
+     * Act as the other role. A candidate can start referring (and a referrer start looking for a job) at any
+     * time: the first switch creates that profile from the existing name. Referrers still need verification.
+     */
+    @Transactional
+    public TokenResponse switchRole(Long userId, Role role) {
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        requireActive(u);
+        if (role == Role.ADMIN || u.getRole() == Role.ADMIN) throw ApiException.forbidden("Admins can't switch roles");
+        if (!rolesOf(u).contains(role)) {
+            String name = candidates.findById(userId).map(CandidateProfile::getFullName)
+                    .or(() -> referrers.findById(userId).map(ReferrerProfile::getFullName)).orElse("");
+            createProfile(userId, role, name, Instant.now(clock));
+        }
+        u.setRole(role);
+        return issueTokens(u, role);
+    }
+
+    /** Every role the user holds: ADMIN, or CANDIDATE and/or REFERRER by the profiles they have. */
+    public List<Role> rolesOf(User u) {
+        if (u.getRole() == Role.ADMIN) return List.of(Role.ADMIN);
+        List<Role> out = new ArrayList<>(2);
+        if (candidates.existsById(u.getId())) out.add(Role.CANDIDATE);
+        if (referrers.existsById(u.getId())) out.add(Role.REFERRER);
+        return out;
     }
 
     private void requireActive(User u) {
@@ -182,7 +218,12 @@ public class AuthService {
         }
     }
 
+    /** Sign-in continues in the role the user used last. */
     private TokenResponse issueTokens(User u) {
+        return issueTokens(u, u.getRole());
+    }
+
+    private TokenResponse issueTokens(User u, Role role) {
         String raw = Hashing.randomToken();
         Instant now = Instant.now(clock);
         RefreshToken t = new RefreshToken();
@@ -190,7 +231,8 @@ public class AuthService {
         t.setTokenHash(Hashing.sha256(raw));
         t.setCreatedAt(now);
         t.setExpiresAt(now.plus(refreshTtl));
+        t.setRole(role);
         refreshTokens.save(t);
-        return new TokenResponse(jwt.issueAccessToken(u.getId(), u.getRole()), raw, jwt.accessTtlSeconds(), MeResponse.of(u));
+        return new TokenResponse(jwt.issueAccessToken(u.getId(), role), raw, jwt.accessTtlSeconds(), MeResponse.of(u, role, rolesOf(u)));
     }
 }

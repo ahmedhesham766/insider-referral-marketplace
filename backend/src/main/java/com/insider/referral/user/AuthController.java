@@ -93,6 +93,13 @@ public class AuthController {
 
     @GetMapping("/me")
     public MeResponse me(@AuthenticationPrincipal AuthPrincipal me) {
-        return auth.me(me.id());
+        return auth.me(me.id(), me.role());
+    }
+
+    /** Act as CANDIDATE or REFERRER; adds the role on first use. Returns fresh tokens for that role. */
+    @PostMapping("/auth/switch-role")
+    public TokenResponse switchRole(@AuthenticationPrincipal AuthPrincipal me, @Valid @RequestBody SwitchRoleRequest body,
+                                    HttpServletRequest req, HttpServletResponse res) {
+        return deliver(auth.switchRole(me.id(), body.role()), req, res);
     }
 }

@@ -36,7 +36,8 @@ import com.insider.referral.user.UserRepository;
 /** Spec 7, 11: user search, block / unblock, blacklist. Every action is audit-logged. */
 @Service
 public class UserAdminService {
-    public record AdminUserDto(Long id, Role role, String fullName, String email,
+    /** {@code role}: the role used last; {@code roles}: every role held. */
+    public record AdminUserDto(Long id, Role role, java.util.List<Role> roles, String fullName, String email,
                                String linkedinUrl, User.Status status, Instant createdAt, Instant blockedAt,
                                String blockedReason, String companyName, String roleTitle,
                                ReferrerProfile.VerificationStatus verificationStatus,
@@ -109,13 +110,14 @@ public class UserAdminService {
         refreshTokens.revokeAllForUser(userId);
 
         int closed = 0;
-        if (u.getRole() == Role.REFERRER) {
+        if (referrers.existsById(userId)) {
             for (ReferrerOffer o : offers.findByReferrerIdAndStatusNotOrderByCreatedAtDesc(userId, ReferrerOffer.Status.DELETED)) {
                 opportunities.deleteOffer(Actor.admin(adminId), o.getId());
                 closed++;
             }
-        } else {
-            closed = requests.cancelForBlockedCandidate(userId, adminId);
+        }
+        if (candidates.existsById(userId)) {
+            closed += requests.cancelForBlockedCandidate(userId, adminId);
         }
         notifications.notify(userId, NotificationType.ACCOUNT_BLOCKED, Map.of("reason", reason == null ? "" : reason));
         audit.log(adminId, "USER_BLOCK", "user", userId, Map.of("reason", reason == null ? "" : reason, "closed", closed));
@@ -139,20 +141,24 @@ public class UserAdminService {
         ReferrerProfile.VerificationStatus vs = null;
         ReferrerProfile.DisplayMode dm = null;
         ReferrerStats stats = null;
-        if (u.getRole() == Role.CANDIDATE) {
-            name = candidates.findById(u.getId()).map(CandidateProfile::getFullName).orElse(null);
-        } else if (u.getRole() == Role.REFERRER) {
-            ReferrerProfile p = referrers.findById(u.getId()).orElse(null);
-            if (p != null) {
-                name = p.getFullName();
-                roleTitle = p.getRoleTitle();
-                vs = p.getVerificationStatus();
-                dm = p.getDisplayMode();
-                company = p.getCompanyId() == null ? null : companies.findById(p.getCompanyId()).map(Company::getName).orElse(null);
-                if (withStats) stats = presenter.stats(u.getId());
-            }
+        java.util.List<Role> roles = new java.util.ArrayList<>();
+        if (u.getRole() == Role.ADMIN) roles.add(Role.ADMIN);
+        CandidateProfile cp = candidates.findById(u.getId()).orElse(null);
+        if (cp != null) {
+            roles.add(Role.CANDIDATE);
+            name = cp.getFullName();
         }
-        return new AdminUserDto(u.getId(), u.getRole(), name, u.getEmail(),
+        ReferrerProfile p = referrers.findById(u.getId()).orElse(null);
+        if (p != null) {
+            roles.add(Role.REFERRER);
+            name = p.getFullName();
+            roleTitle = p.getRoleTitle();
+            vs = p.getVerificationStatus();
+            dm = p.getDisplayMode();
+            company = p.getCompanyId() == null ? null : companies.findById(p.getCompanyId()).map(Company::getName).orElse(null);
+            if (withStats) stats = presenter.stats(u.getId());
+        }
+        return new AdminUserDto(u.getId(), u.getRole(), roles, name, u.getEmail(),
                 u.getLinkedinUrl(), u.getStatus(), u.getCreatedAt(), u.getBlockedAt(), u.getBlockedReason(), company,
                 roleTitle, vs, dm, stats);
     }

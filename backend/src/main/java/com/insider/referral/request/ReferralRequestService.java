@@ -118,6 +118,9 @@ public class ReferralRequestService {
         }
         Opportunity opp = opportunities.findById(offer.getOpportunityId()).orElseThrow(() -> ApiException.notFound("Opportunity"));
         if (opp.getStatus() != Opportunity.Status.OPEN) throw ApiException.conflict("OPPORTUNITY_CLOSED", "Opportunity is closed");
+        if (offer.getReferrerId().equals(candidateId)) {
+            throw ApiException.conflict("OWN_OFFER", "You can't request a referral from yourself");
+        }
         ReferrerProfile referrer = referrers.findById(offer.getReferrerId()).orElseThrow();
         if (!referrer.isVerified()) throw ApiException.conflict("OFFER_CLOSED", "This referrer is not accepting new requests");
 

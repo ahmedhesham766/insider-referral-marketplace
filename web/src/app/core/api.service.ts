@@ -29,6 +29,7 @@ export class Api {
   register(body: RegisterRequest) { return this.http.post<TokenResponse>(`${B}/auth/register`, body); }
   login(email: string, password: string) { return this.http.post<TokenResponse>(`${B}/auth/login`, { email, password }); }
   google(body: GoogleAuthRequest) { return this.http.post<TokenResponse>(`${B}/auth/google`, body); }
+  switchRole(role: Role) { return this.http.post<TokenResponse>(`${B}/auth/switch-role`, { role }); }
   googleConfig() { return this.http.get<{ clientId: string | null }>(`${B}/auth/google/config`); }
   /** The refresh token travels as an HttpOnly cookie; nothing to send in the body. */
   refresh() { return this.http.post<TokenResponse>(`${B}/auth/refresh`, {}); }

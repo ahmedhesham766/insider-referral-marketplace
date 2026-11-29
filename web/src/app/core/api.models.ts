@@ -18,7 +18,8 @@ export const TERMINAL_STATUSES: RequestStatus[] =
 export interface ErrorBody { code: string; message: string; fields?: Record<string, string>; }
 
 export interface Me {
-  id: number; role: Role; email: string; linkedinUrl?: string; locale: string;
+  /** role: the role this session acts as; roles: every role the account holds. */
+  id: number; role: Role; roles?: Role[]; email: string; linkedinUrl?: string; locale: string;
 }
 export interface TokenResponse { accessToken: string; refreshToken: string; expiresIn: number; user: Me; }
 export interface RegisterRequest {
@@ -134,7 +135,7 @@ export interface ReportCase {
 export interface Rating { requestId: number; stars: number; comment?: string; createdAt: string; }
 
 export interface AdminUser {
-  id: number; role: Role; fullName?: string; email: string; linkedinUrl?: string;
+  id: number; role: Role; roles?: Role[]; fullName?: string; email: string; linkedinUrl?: string;
   status: 'ACTIVE' | 'BLOCKED'; createdAt: string; blockedAt?: string; blockedReason?: string; companyName?: string;
   roleTitle?: string; verificationStatus?: VerificationStatus; displayMode?: DisplayMode; referrerStats?: ReferrerStats;
 }
