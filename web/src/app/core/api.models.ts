@@ -71,10 +71,15 @@ export interface AdminVerification {
 export interface CreateOpportunity {
   title: string; jobLink?: string; jobExternalId?: string; roleCategory: string; seniority?: string; location?: string;
   description?: string; price?: number; capacity: number;
+  /** Not publicly advertised: the job link becomes optional. */
+  internal?: boolean; employmentType?: EmploymentType; workMode?: WorkMode; applicationDeadline?: string;
 }
+export type EmploymentType = 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERNSHIP';
+export type WorkMode = 'ONSITE' | 'HYBRID' | 'REMOTE';
 export interface Opportunity {
   id: number; companyId: number; companyName: string; title: string; jobLink?: string; jobExternalId?: string;
   roleCategory: string; seniority?: string; location?: string; description?: string;
+  internal: boolean; employmentType?: EmploymentType; workMode?: WorkMode; applicationDeadline?: string; deadlinePassed: boolean;
   status: 'OPEN' | 'CLOSED' | 'DELETED'; openOffers: number; createdAt: string;
 }
 export interface Page<T> { content: T[]; totalElements: number; totalPages: number; number: number; size: number; }

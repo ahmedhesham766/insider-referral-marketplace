@@ -42,6 +42,8 @@ import { ROLE_CATEGORIES, SENIORITIES } from '../../shared/shared';
                 <span class="badge">{{ 'roleCat.' + o.roleCategory | t }}</span>
                 @if (o.seniority) { <span class="badge" data-tone="muted">{{ 'seniority.' + o.seniority | t }}</span> }
                 @if (o.location) { <span class="muted">{{ o.location }}</span> }
+                @if (o.workMode) { <span class="badge" data-tone="muted">{{ 'workMode.' + o.workMode | t }}</span> }
+                @if (o.internal) { <span class="badge" data-tone="info">{{ 'opp.internal' | t }}</span> }
               </div>
               <div class="muted small">{{ 'opp.referrers' | t: { n: o.openOffers } }} · {{ i18n.date(o.createdAt, false) }}</div>
             </a>

@@ -118,6 +118,10 @@ public class ReferralRequestService {
         }
         Opportunity opp = opportunities.findById(offer.getOpportunityId()).orElseThrow(() -> ApiException.notFound("Opportunity"));
         if (opp.getStatus() != Opportunity.Status.OPEN) throw ApiException.conflict("OPPORTUNITY_CLOSED", "Opportunity is closed");
+        if (opp.getApplicationDeadline() != null
+                && opp.getApplicationDeadline().isBefore(java.time.LocalDate.now(clock.withZone(com.insider.referral.common.TimeConfig.CAIRO)))) {
+            throw ApiException.conflict("DEADLINE_PASSED", "The deadline for this opportunity has passed");
+        }
         if (offer.getReferrerId().equals(candidateId)) {
             throw ApiException.conflict("OWN_OFFER", "You can't request a referral from yourself");
         }

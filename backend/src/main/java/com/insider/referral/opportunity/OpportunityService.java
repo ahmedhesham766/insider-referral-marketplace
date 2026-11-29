@@ -69,6 +69,13 @@ public class OpportunityService {
         ReferrerProfile me = guards.requireVerifiedReferrer(referrerId);
         String jobLink = blankToNull(body.jobLink());
         String jobId = blankToNull(body.jobExternalId());
+        boolean internal = Boolean.TRUE.equals(body.internal());
+        if (!internal && jobLink == null) {
+            throw ApiException.badRequest("JOB_LINK_REQUIRED", "Add the link to the job post, or mark the role as internal");
+        }
+        if (body.applicationDeadline() != null && body.applicationDeadline().isBefore(today())) {
+            throw ApiException.badRequest("DEADLINE_IN_PAST", "The deadline can't be in the past");
+        }
 
         if (jobLink != null || jobId != null) {
             opportunities.findOpenDuplicate(me.getCompanyId(), jobLink, jobId).ifPresent(existing -> {
@@ -87,19 +94,40 @@ public class OpportunityService {
         o.setSeniority(blankToNull(body.seniority()));
         o.setLocation(blankToNull(body.location()));
         o.setDescription(body.description());
+        o.setInternal(internal);
+        o.setEmploymentType(blankToNull(body.employmentType()));
+        o.setWorkMode(blankToNull(body.workMode()));
+        o.setApplicationDeadline(body.applicationDeadline());
         o.setCreatedAt(Instant.now(clock));
         opportunities.saveAndFlush(o);
 
         newOffer(o.getId(), referrerId, body.price(), body.capacity());
 
-        String company = companyName(o.getCompanyId());
-        Map<String, Object> payload = Map.of("opportunityId", o.getId(), "title", o.getTitle(),
-                "company", company, "link", "/opportunities/" + o.getId());
-        notifications.notifyAll(referrers.findVerifiedColleagues(o.getCompanyId(), referrerId),
-                NotificationType.NEW_OPPORTUNITY_IN_COMPANY, payload);
-        notifications.notifyAll(interests.findMatchingCandidates(o.getRoleCategory(), o.getCompanyId(), o.getSeniority(), o.getLocation()),
-                NotificationType.NEW_OPPORTUNITY_MATCH, payload);
+        notifyNewOpportunity(o, referrerId);
         return toDto(o);
+    }
+
+    /**
+     * Spec 4.4: verified colleagues are asked to offer referrals too (their link opens the page in referrer mode,
+     * ready to join), and candidates interested in the role or the company hear about it. Nobody is notified
+     * twice, and the poster is never notified about their own post.
+     */
+    private void notifyNewOpportunity(Opportunity o, Long posterId) {
+        String company = companyName(o.getCompanyId());
+        List<Long> colleagues = referrers.findVerifiedColleagues(o.getCompanyId(), posterId);
+        notifications.notifyAll(colleagues, NotificationType.NEW_OPPORTUNITY_IN_COMPANY, Map.of("opportunityId", o.getId(),
+                "title", o.getTitle(), "company", company, "link", "/opportunities/" + o.getId() + "?join=1"));
+
+        java.util.Set<Long> skip = new java.util.HashSet<>(colleagues);
+        skip.add(posterId);
+        List<Long> candidates = interests.findMatchingCandidates(o.getRoleCategory(), o.getCompanyId(), o.getSeniority(), o.getLocation())
+                .stream().filter(id -> !skip.contains(id)).toList();
+        notifications.notifyAll(candidates, NotificationType.NEW_OPPORTUNITY_MATCH, Map.of("opportunityId", o.getId(),
+                "title", o.getTitle(), "company", company, "link", "/opportunities/" + o.getId()));
+    }
+
+    private java.time.LocalDate today() {
+        return java.time.LocalDate.now(clock.withZone(com.insider.referral.common.TimeConfig.CAIRO));
     }
 
     /** Another employee of the same company offers to refer for an existing opportunity (spec 4.2). */
@@ -219,6 +247,8 @@ public class OpportunityService {
     private OpportunityDto toDto(Opportunity o) {
         return new OpportunityDto(o.getId(), o.getCompanyId(), companyName(o.getCompanyId()), o.getTitle(), o.getJobLink(),
                 o.getJobExternalId(), o.getRoleCategory(), o.getSeniority(), o.getLocation(), o.getDescription(),
+                o.isInternal(), o.getEmploymentType(), o.getWorkMode(), o.getApplicationDeadline(),
+                o.getApplicationDeadline() != null && o.getApplicationDeadline().isBefore(today()),
                 o.getStatus(), offers.countByOpportunityIdAndStatus(o.getId(), ReferrerOffer.Status.OPEN), o.getCreatedAt());
     }
 

@@ -3,7 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { PayoutPreview, ReferrerProfile } from '../../core/api.models';
+import { EmploymentType, PayoutPreview, ReferrerProfile, WorkMode } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { ROLE_CATEGORIES, SENIORITIES, Toast } from '../../shared/shared';
 
@@ -29,8 +29,12 @@ import { ROLE_CATEGORIES, SENIORITIES, Toast } from '../../shared/shared';
       <form class="card stack" [formGroup]="form" (ngSubmit)="submit()">
         @if (profile()?.companyName) { <div class="muted">{{ profile()!.companyName }}</div> }
         <label>{{ 'post.jobTitle' | t }} <input formControlName="title"></label>
+        <label class="inline"><input type="checkbox" formControlName="internal" (change)="syncLinkRule()"> {{ 'post.internal' | t }}</label>
+        <span class="muted small">{{ 'post.internalHint' | t }}</span>
         <div class="row">
-          <label style="flex:2">{{ 'post.jobLink' | t }} <input formControlName="jobLink" type="url" dir="ltr" placeholder="https://"></label>
+          <label style="flex:2">{{ 'post.jobLink' | t }}
+            @if (form.controls.internal.value) { <span class="muted small">({{ 'common.optional' | t }})</span> }
+            <input formControlName="jobLink" type="url" dir="ltr" placeholder="https://"></label>
           <label style="flex:1">{{ 'post.jobId' | t }} <input formControlName="jobExternalId" dir="ltr"></label>
         </div>
         <span class="muted small">{{ 'post.dedupHint' | t }}</span>
@@ -47,6 +51,22 @@ import { ROLE_CATEGORIES, SENIORITIES, Toast } from '../../shared/shared';
             </select>
           </label>
           <label>{{ 'opp.location' | t }} <input formControlName="location"></label>
+        </div>
+        <div class="row">
+          <label>{{ 'post.employmentType' | t }}
+            <select formControlName="employmentType">
+              <option value="">—</option>
+              @for (e of employmentTypes; track e) { <option [value]="e">{{ 'employment.' + e | t }}</option> }
+            </select>
+          </label>
+          <label>{{ 'post.workMode' | t }}
+            <select formControlName="workMode">
+              <option value="">—</option>
+              @for (w of workModes; track w) { <option [value]="w">{{ 'workMode.' + w | t }}</option> }
+            </select>
+          </label>
+          <label>{{ 'post.deadline' | t }} <span class="muted small">({{ 'common.optional' | t }})</span>
+            <input type="date" formControlName="applicationDeadline" [min]="today" dir="ltr"></label>
         </div>
         <label>{{ 'post.description' | t }} <textarea formControlName="description"></textarea></label>
         <div class="row">
@@ -67,18 +87,26 @@ export class PostOpportunityComponent implements OnInit {
   private toast = inject(Toast);
   roles = ROLE_CATEGORIES;
   seniorities = SENIORITIES;
+  employmentTypes: EmploymentType[] = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP'];
+  workModes: WorkMode[] = ['ONSITE', 'HYBRID', 'REMOTE'];
+  /** yyyy-mm-dd, for the date picker's minimum. */
+  today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
   profile = signal<ReferrerProfile | null>(null);
   preview = signal<PayoutPreview | null>(null);
   existingId = signal<number | null>(null);
   busy = signal(false);
   form = inject(FormBuilder).nonNullable.group({
     title: ['', Validators.required],
-    jobLink: ['', Validators.pattern(/^https?:\/\/.+/)],
+    internal: [false],
+    jobLink: ['', [Validators.required, Validators.pattern(/^https?:\/\/.+/)]],
     jobExternalId: [''],
     roleCategory: ['SOFTWARE_ENGINEER', Validators.required],
     seniority: [''],
     location: [''],
     description: [''],
+    employmentType: ['' as EmploymentType | ''],
+    workMode: ['' as WorkMode | ''],
+    applicationDeadline: [''],
     price: [200, [Validators.min(1)]],
     capacity: [10, [Validators.required, Validators.min(1), Validators.max(500)]],
   });
@@ -86,6 +114,15 @@ export class PostOpportunityComponent implements OnInit {
   ngOnInit() {
     this.api.referrerProfile().subscribe(p => this.profile.set(p));
     this.loadPreview();
+  }
+
+  /** A public role needs the link to the job post; an internal one doesn't. */
+  syncLinkRule() {
+    const link = this.form.controls.jobLink;
+    link.setValidators(this.form.controls.internal.value
+      ? [Validators.pattern(/^https?:\/\/.+/)]
+      : [Validators.required, Validators.pattern(/^https?:\/\/.+/)]);
+    link.updateValueAndValidity();
   }
 
   loadPreview() {
@@ -101,6 +138,8 @@ export class PostOpportunityComponent implements OnInit {
       title: v.title, roleCategory: v.roleCategory, capacity: v.capacity, price: v.price || undefined,
       jobLink: v.jobLink || undefined, jobExternalId: v.jobExternalId || undefined, seniority: v.seniority || undefined,
       location: v.location || undefined, description: v.description || undefined,
+      internal: v.internal, employmentType: v.employmentType || undefined, workMode: v.workMode || undefined,
+      applicationDeadline: v.applicationDeadline || undefined,
     }).subscribe({
       next: o => { this.toast.ok(this.i18n.t('post.created')); this.router.navigate(['/opportunities', o.id]); },
       error: (e: HttpErrorResponse) => {

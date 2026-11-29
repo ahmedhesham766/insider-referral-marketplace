@@ -2,7 +2,7 @@ import { Component, ElementRef, OnInit, ViewChild, computed, inject, input, sign
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { OfferCard, Opportunity, PayoutPreview, ReferrerProfile } from '../../core/api.models';
+import { Interest, OfferCard, Opportunity, PayoutPreview, ReferrerProfile } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shared';
@@ -28,11 +28,26 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
             @if (o.jobLink) { <a [href]="o.jobLink" target="_blank" rel="noopener">{{ 'opp.jobLink' | t }} ↗</a> }
             @if (o.jobExternalId) { <span class="muted">#{{ o.jobExternalId }}</span> }
           </div>
+          <div class="row small">
+            @if (o.internal) { <span class="badge" data-tone="info">{{ 'opp.internal' | t }}</span> }
+            @if (o.employmentType) { <span class="badge" data-tone="muted">{{ 'employment.' + o.employmentType | t }}</span> }
+            @if (o.workMode) { <span class="badge" data-tone="muted">{{ 'workMode.' + o.workMode | t }}</span> }
+            @if (o.applicationDeadline) {
+              <span class="badge" [attr.data-tone]="o.deadlinePassed ? 'bad' : 'muted'">
+                {{ (o.deadlinePassed ? 'opp.deadlinePassed' : 'opp.applyBy') | t: { d: i18n.date(o.applicationDeadline, false) } }}</span>
+            }
+          </div>
+          @if (auth.role() === 'CANDIDATE') {
+            <div>
+              <button class="secondary small" (click)="toggleFollow(o.companyId)" [disabled]="followBusy()">
+                {{ (following() ? 'opp.unfollowCompany' : 'opp.followCompany') | t: { company: o.companyName } }}</button>
+            </div>
+          }
           @if (o.description) { <p class="user-text" style="white-space:pre-line">{{ o.description }}</p> }
         </section>
 
         @if (canJoin()) {
-          <section class="card stack">
+          <section class="card stack" id="join">
             <h3>{{ 'post.join' | t }}</h3>
             <div class="row">
               <label>{{ 'post.price' | t }} <input type="number" min="1" [(ngModel)]="join.price" name="jp" (ngModelChange)="loadPreview()"></label>
@@ -77,7 +92,7 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
                 </span>
               </div>
               @if (auth.role() === 'CANDIDATE') {
-                <button (click)="openRequest(c)" [disabled]="c.status !== 'OPEN'">{{ 'opp.request' | t }}</button>
+                <button (click)="openRequest(c)" [disabled]="c.status !== 'OPEN' || o.deadlinePassed">{{ 'opp.request' | t }}</button>
               }
             </article>
           }
@@ -112,6 +127,8 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
 })
 export class OpportunityDetailComponent implements OnInit {
   id = input.required<string>();
+  /** ?join=1: link sent to colleagues; opens the page in referrer mode so they can add their offer. */
+  joinParam = input<string | undefined>(undefined, { alias: 'join' });
   @ViewChild('dlg') dlg!: ElementRef<HTMLDialogElement>;
 
   private api = inject(Api);
@@ -138,7 +155,19 @@ export class OpportunityDetailComponent implements OnInit {
     return !!p && !!o && p.verificationStatus === 'VERIFIED' && p.companyId === o.companyId && o.status === 'OPEN';
   });
 
+  following = signal(false);
+  followBusy = signal(false);
+  private interestList: Interest[] = [];
+
   ngOnInit() {
+    if (this.joinParam() === '1' && this.auth.role() === 'CANDIDATE' && this.auth.holds('REFERRER')) {
+      this.auth.switchRole('REFERRER').subscribe({ next: () => this.init(), error: () => this.init() });
+    } else {
+      this.init();
+    }
+  }
+
+  private init() {
     const id = Number(this.id());
     this.api.opportunity(id).subscribe(o => this.opp.set(o));
     this.loadOffers();
@@ -149,6 +178,29 @@ export class OpportunityDetailComponent implements OnInit {
       });
       this.loadPreview();
     }
+    if (this.auth.role() === 'CANDIDATE') {
+      this.api.opportunity(id).subscribe(o => this.api.interests().subscribe(list => {
+        this.interestList = list;
+        this.following.set(list.some(i => i.companyId === o.companyId && !i.roleCategory && !i.seniority));
+      }));
+    }
+  }
+
+  /** "Tell me about new jobs at this company": a company-only interest. */
+  toggleFollow(companyId: number) {
+    const next = this.following()
+      ? this.interestList.filter(i => !(i.companyId === companyId && !i.roleCategory && !i.seniority))
+      : [...this.interestList, { roleCategory: null, companyId, seniority: null }];
+    this.followBusy.set(true);
+    this.api.replaceInterests(next).subscribe({
+      next: list => {
+        this.interestList = list;
+        this.following.set(!this.following());
+        this.followBusy.set(false);
+        this.toast.ok(this.i18n.t(this.following() ? 'opp.followed' : 'common.saved'));
+      },
+      error: e => { this.followBusy.set(false); this.toast.err(this.i18n.error(e)); },
+    });
   }
 
   loadOffers() { this.api.offers(Number(this.id())).subscribe(o => this.offers.set(o)); }

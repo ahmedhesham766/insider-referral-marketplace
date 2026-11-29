@@ -24,6 +24,14 @@ public class Opportunity {
     private String seniority;
     private String location;
     private String description;
+    /** Not advertised publicly: candidates can only get in through a referral, so no job link is needed. */
+    private boolean internal;
+    /** FULL_TIME, PART_TIME, CONTRACT or INTERNSHIP. */
+    private String employmentType;
+    /** ONSITE, HYBRID or REMOTE. */
+    private String workMode;
+    /** Last day to request a referral (Cairo time); null = open until closed. */
+    private java.time.LocalDate applicationDeadline;
     @Enumerated(EnumType.STRING)
     private Status status = Status.OPEN;
     private Instant createdAt;

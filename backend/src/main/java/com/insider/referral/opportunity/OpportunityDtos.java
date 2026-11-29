@@ -19,7 +19,12 @@ public final class OpportunityDtos {
             @Size(max = 128) String location,
             @Size(max = 10000) String description,
             @DecimalMin("1") @DecimalMax("100000") BigDecimal price,
-            @NotNull @Min(1) @Max(500) Integer capacity) {}
+            @NotNull @Min(1) @Max(500) Integer capacity,
+            /** Internal role: not publicly posted, so the job link is optional. Public roles need the link. */
+            Boolean internal,
+            @Pattern(regexp = "FULL_TIME|PART_TIME|CONTRACT|INTERNSHIP") String employmentType,
+            @Pattern(regexp = "ONSITE|HYBRID|REMOTE") String workMode,
+            java.time.LocalDate applicationDeadline) {}
 
     public record JoinOpportunity(@DecimalMin("1") @DecimalMax("100000") BigDecimal price,
                                   @NotNull @Min(1) @Max(500) Integer capacity) {}
@@ -29,7 +34,9 @@ public final class OpportunityDtos {
 
     public record OpportunityDto(Long id, Long companyId, String companyName, String title, String jobLink,
                                  String jobExternalId, String roleCategory, String seniority, String location,
-                                 String description, Opportunity.Status status, long openOffers, Instant createdAt) {}
+                                 String description, boolean internal, String employmentType, String workMode,
+                                 java.time.LocalDate applicationDeadline, boolean deadlinePassed,
+                                 Opportunity.Status status, long openOffers, Instant createdAt) {}
 
     /** A referrer card on the opportunity page (spec 4.3). Identified by offer id, never by user id. */
     public record OfferCard(Long offerId, BigDecimal price, int capacity, int remainingCapacity,
