@@ -13,7 +13,7 @@ export const guestGuard: CanActivateFn = () => {
   return auth.loggedIn() ? inject(Router).parseUrl(auth.homeFor()) : true;
 };
 
-/** Role check + phone verification (required for every business action, spec 3.1). */
+/** Role check. */
 export function roleGuard(role: Role): CanActivateFn {
   return () => {
     const auth = inject(AuthService);
@@ -21,7 +21,6 @@ export function roleGuard(role: Role): CanActivateFn {
     const me = auth.user();
     if (!me) return router.parseUrl('/login');
     if (me.role !== role) return router.parseUrl(auth.homeFor(me));
-    if (role !== 'ADMIN' && !me.phoneVerified) return router.parseUrl('/verify-phone');
     return true;
   };
 }

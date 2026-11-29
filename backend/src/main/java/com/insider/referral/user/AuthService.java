@@ -37,13 +37,14 @@ public class AuthService {
     private final SmsSender sms;
     private final SettingsService settings;
     private final RateLimiter rateLimiter;
+    private final GoogleTokenVerifier google;
     private final Clock clock;
     private final Duration refreshTtl;
 
     public AuthService(UserRepository users, BlacklistRepository blacklist, RefreshTokenRepository refreshTokens,
                        PhoneOtpRepository otps, CandidateProfileRepository candidates,
                        ReferrerProfileRepository referrers, PasswordEncoder encoder, JwtService jwt, SmsSender sms,
-                       SettingsService settings, RateLimiter rateLimiter, Clock clock,
+                       SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google, Clock clock,
                        @Value("${app.jwt.refresh-ttl:P30D}") Duration refreshTtl) {
         this.users = users;
         this.blacklist = blacklist;
@@ -56,51 +57,88 @@ public class AuthService {
         this.sms = sms;
         this.settings = settings;
         this.rateLimiter = rateLimiter;
+        this.google = google;
         this.clock = clock;
         this.refreshTtl = refreshTtl;
     }
 
     @Transactional
     public TokenResponse register(RegisterRequest r) {
-        if (r.role() == Role.ADMIN) throw ApiException.forbidden("Admins cannot self-register");
-        String email = Normalizers.email(r.email());
-        String phone = Normalizers.phone(r.phone());
-        String linkedin = Normalizers.linkedin(r.linkedinUrl());
+        User u = createUser(r.role(), r.email(), encoder.encode(r.password()), null, r.fullName(), r.phone(),
+                r.linkedinUrl(), r.locale());
+        return issueTokens(u);
+    }
+
+    /**
+     * Sign in with Google. A known Google account (or an existing account with the same, Google-verified
+     * email, which gets linked) is signed in. A new one gets GOOGLE_SIGNUP_REQUIRED until the client sends
+     * the token again with role, name and LinkedIn (phone optional); referrer verification still applies.
+     */
+    @Transactional
+    public TokenResponse google(GoogleAuthRequest r, String clientIp) {
+        rateLimiter.check("google-ip:" + clientIp, 50, Duration.ofMinutes(15));
+        GoogleTokenVerifier.GoogleIdentity g = google.verify(r.idToken());
+        var existing = users.findByGoogleSub(g.subject()).or(() -> users.findByEmailIgnoreCase(Normalizers.email(g.email())));
+        if (existing.isPresent()) {
+            User u = existing.get();
+            requireActive(u);
+            if (u.getGoogleSub() == null) u.setGoogleSub(g.subject());
+            return issueTokens(u);
+        }
+        if (r.role() == null || isBlank(r.fullName()) || isBlank(r.linkedinUrl())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "GOOGLE_SIGNUP_REQUIRED", "Finish creating your account");
+        }
+        return issueTokens(createUser(r.role(), g.email(), null, g.subject(), r.fullName(), r.phone(), r.linkedinUrl(), r.locale()));
+    }
+
+    public GoogleConfigResponse googleConfig() {
+        return new GoogleConfigResponse(google.clientId());
+    }
+
+    private User createUser(Role role, String rawEmail, String passwordHash, String googleSub, String fullName,
+                            String rawPhone, String rawLinkedin, String locale) {
+        if (role == Role.ADMIN) throw ApiException.forbidden("Admins cannot self-register");
+        String email = Normalizers.email(rawEmail);
+        String phone = Normalizers.phone(rawPhone);
+        String linkedin = Normalizers.linkedin(rawLinkedin);
 
         // Blocks stick: a blocked user's phone + LinkedIn can't come back (spec 3.1, 7).
-        if (blacklist.existsByPhone(phone) || blacklist.existsByLinkedinUrl(linkedin)) {
+        if ((phone != null && blacklist.existsByPhone(phone)) || blacklist.existsByLinkedinUrl(linkedin)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "BLACKLISTED", "This phone or LinkedIn profile is not allowed on the platform");
         }
         if (users.existsByEmailIgnoreCase(email)) throw ApiException.conflict("EMAIL_TAKEN", "Email already registered");
-        if (users.existsByPhone(phone)) throw ApiException.conflict("PHONE_TAKEN", "Phone already registered");
+        if (phone != null && users.existsByPhone(phone)) throw ApiException.conflict("PHONE_TAKEN", "Phone already registered");
         if (users.existsByLinkedinUrl(linkedin)) throw ApiException.conflict("LINKEDIN_TAKEN", "LinkedIn profile already registered");
 
         Instant now = Instant.now(clock);
         User u = new User();
-        u.setRole(r.role());
+        u.setRole(role);
         u.setEmail(email);
-        u.setPasswordHash(encoder.encode(r.password()));
+        u.setPasswordHash(passwordHash);
+        u.setGoogleSub(googleSub);
         u.setPhone(phone);
         u.setLinkedinUrl(linkedin);
-        u.setLocale(r.locale() == null ? "ar" : r.locale());
+        u.setLocale(locale == null ? "ar" : locale);
         u.setCreatedAt(now);
         users.save(u);
 
-        if (r.role() == Role.CANDIDATE) {
+        if (role == Role.CANDIDATE) {
             CandidateProfile p = new CandidateProfile();
             p.setUserId(u.getId());
-            p.setFullName(r.fullName().trim());
+            p.setFullName(fullName.trim());
             p.setPointsBalance(settings.getInt(SettingKey.DAILY_POINTS));
             p.setPointsResetAt(now);
             candidates.save(p);
         } else {
             ReferrerProfile p = new ReferrerProfile();
             p.setUserId(u.getId());
-            p.setFullName(r.fullName().trim());
+            p.setFullName(fullName.trim());
             referrers.save(p);
         }
-        return issueTokens(u);
+        return u;
     }
+
+    private static boolean isBlank(String s) { return s == null || s.isBlank(); }
 
     @Transactional
     public TokenResponse login(LoginRequest r, String clientIp) {
@@ -108,7 +146,7 @@ public class AuthService {
         rateLimiter.check("login:" + email, 10, Duration.ofMinutes(15));
         rateLimiter.check("login-ip:" + clientIp, 50, Duration.ofMinutes(15));
         User u = users.findByEmailIgnoreCase(email)
-                .filter(x -> encoder.matches(r.password(), x.getPasswordHash()))
+                .filter(x -> x.getPasswordHash() != null && encoder.matches(r.password(), x.getPasswordHash()))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "Wrong email or password"));
         requireActive(u);
         return issueTokens(u);
@@ -146,6 +184,7 @@ public class AuthService {
     @Transactional
     public void sendPhoneOtp(Long userId) {
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        if (u.getPhone() == null) throw ApiException.badRequest("NO_PHONE", "No phone number on this account");
         if (u.isPhoneVerified()) throw ApiException.badRequest("PHONE_ALREADY_VERIFIED", "Phone already verified");
         rateLimiter.check("otp:" + userId, 3, Duration.ofMinutes(10));
         rateLimiter.check("otp-day:" + userId, 10, Duration.ofDays(1));

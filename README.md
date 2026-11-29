@@ -43,7 +43,7 @@ docker compose up --build
 - MinIO console: http://localhost:9001 (minioadmin / minioadmin)
 - Mailpit (dev inbox for notification emails): http://localhost:8025
 - Seeded admin: `admin@local.test` / `admin12345` (set via `ADMIN_EMAIL` / `ADMIN_PASSWORD`)
-- Phone OTP codes are printed in the backend log (`[DEV SMS]`) because `SMS_PROVIDER` defaults to `log`.
+- Phone numbers are optional and not verified by SMS. (The OTP endpoints still exist; codes go to the backend log while `SMS_PROVIDER` is `log`.)
 
 Backend only (needs PostgreSQL on :5432 and MinIO on :9000, e.g. `docker compose up db minio minio-init`):
 
@@ -66,6 +66,7 @@ files have not been run yet** — try them on a staging server first.
 | Setting | Values |
 |---|---|
 | `SMS_PROVIDER` | `log` (dev), `twilio` (`TWILIO_*`), `http` (`SMS_HTTP_URL` + `SMS_HTTP_TOKEN`: JSON `{to,text,sender}`, fits most Egyptian gateways) |
+| `GOOGLE_CLIENT_ID` | Turns on "Continue with Google". Create an OAuth 2.0 *Web application* client in Google Cloud Console and add your site (e.g. `http://localhost:4200`) under *Authorized JavaScript origins*. Empty = button hidden |
 | `PUSH_PROVIDER` | `log` (dev), `fcm` (`FCM_CREDENTIALS_FILE` = Firebase service-account JSON; dead device tokens are removed) |
 | `MAIL_*` | SMTP for the bilingual HTML emails (links use `WEB_BASE_URL`) |
 | `COOKIE_SECURE` | `true` behind HTTPS |

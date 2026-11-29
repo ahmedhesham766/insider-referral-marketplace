@@ -294,4 +294,11 @@ export const AR: Record<string, string> = {
   'err.CAPACITY_TOO_LOW': 'العدد مينفعش يقل عن الطلبات اللي اتقبلت.',
   'err.VALIDATION_FAILED': 'راجع البيانات المكتوبة.',
   'err.FORBIDDEN': 'مش مسموحلك بده.',
+  'auth.or': "أو",
+  'auth.googleFinish': "خلاص قربنا. إنت بتعمل حساب بجوجل بإيميل {email}.",
+  'auth.googleCancel': "استخدم الإيميل والباسورد بدل كده",
+  'err.GOOGLE_TOKEN_INVALID': "الدخول بجوجل ماكملش. جرّب تاني.",
+  'err.GOOGLE_DISABLED': "الدخول بجوجل مش متاح دلوقتي.",
+  'err.GOOGLE_EMAIL_NOT_VERIFIED': "إيميل جوجل بتاعك مش متأكد منه.",
+  'err.NO_PHONE': "مفيش رقم موبايل على الحساب ده.",
 };

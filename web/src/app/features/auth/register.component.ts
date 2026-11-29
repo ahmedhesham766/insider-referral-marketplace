@@ -2,17 +2,23 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { Me } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
+import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, GoogleButtonComponent],
   template: `
     <main class="container narrow">
       <form class="card stack" [formGroup]="form" (ngSubmit)="submit()">
         <h1>{{ 'auth.registerTitle' | t }}</h1>
         @if (error()) { <div class="notice bad">{{ error() }}</div> }
+        @if (g.pending(); as p) {
+          <div class="notice">{{ 'auth.googleFinish' | t: { email: p.email ?? '' } }}
+            <button type="button" class="link" (click)="cancelGoogle()">{{ 'auth.googleCancel' | t }}</button></div>
+        }
 
         <fieldset class="stack" style="border:0;padding:0;margin:0">
           <legend style="font-weight:600;margin-bottom:.3rem">{{ 'auth.iAm' | t }}</legend>
@@ -21,13 +27,16 @@ import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
         </fieldset>
 
         <label>{{ 'auth.fullName' | t }} <input formControlName="fullName" autocomplete="name"></label>
-        <label>{{ 'auth.email' | t }} <input type="email" formControlName="email" autocomplete="email" dir="ltr"></label>
-        <label>{{ 'auth.password' | t }} <input type="password" formControlName="password" autocomplete="new-password" minlength="8"></label>
-        <label>{{ 'auth.phone' | t }} <input type="tel" formControlName="phone" placeholder="01xxxxxxxxx" dir="ltr" autocomplete="tel"></label>
+        @if (!g.pending()) {
+          <label>{{ 'auth.email' | t }} <input type="email" formControlName="email" autocomplete="email" dir="ltr"></label>
+          <label>{{ 'auth.password' | t }} <input type="password" formControlName="password" autocomplete="new-password" minlength="8"></label>
+        }
+        <label>{{ 'auth.phone' | t }} <span class="muted small">({{ 'common.optional' | t }})</span> <input type="tel" formControlName="phone" placeholder="01xxxxxxxxx" dir="ltr" autocomplete="tel"></label>
         <label>{{ 'auth.linkedin' | t }}
           <input type="url" formControlName="linkedinUrl" placeholder="https://www.linkedin.com/in/your-name" dir="ltr">
         </label>
         <button type="submit" [disabled]="form.invalid || busy()">{{ 'nav.register' | t }}</button>
+        @if (!g.pending()) { <app-google-button (credential)="google($event)" /> }
         <p class="muted small">{{ 'auth.haveAccount' | t }} <a routerLink="/login">{{ 'nav.login' | t }}</a></p>
       </form>
     </main>`,
@@ -36,6 +45,7 @@ export class RegisterComponent {
   private auth = inject(AuthService);
   private router = inject(Router);
   private i18n = inject(I18n);
+  g = inject(GoogleSignIn);
   busy = signal(false);
   error = signal('');
   form = inject(FormBuilder).nonNullable.group({
@@ -43,16 +53,55 @@ export class RegisterComponent {
     fullName: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8)]],
-    phone: ['', Validators.required],
+    phone: [''],
     linkedinUrl: ['', Validators.required],
   });
+
+  constructor() {
+    const p = this.g.pending();
+    if (p) this.useGoogle(p.name);
+  }
+
+  /** Google gives us the email and proves it, so no email/password fields. */
+  private useGoogle(name?: string) {
+    this.form.controls.email.disable();
+    this.form.controls.password.disable();
+    if (name && !this.form.controls.fullName.value) this.form.controls.fullName.setValue(name);
+  }
+
+  cancelGoogle() {
+    this.g.pending.set(null);
+    this.form.controls.email.enable();
+    this.form.controls.password.enable();
+  }
+
+  google(idToken: string) {
+    this.busy.set(true);
+    this.error.set('');
+    this.g.signIn(idToken).subscribe({
+      error: e => {
+        if (e?.error?.code === 'GOOGLE_SIGNUP_REQUIRED') this.useGoogle(this.g.pending()?.name);
+        else this.error.set(this.i18n.error(e));
+        this.busy.set(false);
+      },
+    });
+  }
 
   submit() {
     this.busy.set(true);
     this.error.set('');
-    this.auth.register({ ...this.form.getRawValue(), locale: this.i18n.lang() }).subscribe({
-      next: () => this.router.navigateByUrl('/verify-phone'),
-      error: e => { this.error.set(this.i18n.error(e)); this.busy.set(false); },
-    });
+    const v = this.form.getRawValue();
+    const phone = v.phone.trim() || undefined;
+    const pending = this.g.pending();
+    const done = {
+      next: (t: { user: Me }) => { this.g.pending.set(null); this.router.navigateByUrl(this.auth.homeFor(t.user)); },
+      error: (e: unknown) => { this.error.set(this.i18n.error(e)); this.busy.set(false); },
+    };
+    if (pending) {
+      this.auth.google({ idToken: pending.idToken, role: v.role, fullName: v.fullName, phone, linkedinUrl: v.linkedinUrl,
+        locale: this.i18n.lang() }).subscribe(done);
+    } else {
+      this.auth.register({ ...v, phone, locale: this.i18n.lang() }).subscribe(done);
+    }
   }
 }

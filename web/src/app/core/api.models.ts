@@ -22,8 +22,13 @@ export interface Me {
 }
 export interface TokenResponse { accessToken: string; refreshToken: string; expiresIn: number; user: Me; }
 export interface RegisterRequest {
-  email: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string; phone: string;
+  email: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string; phone?: string;
   linkedinUrl: string; locale?: 'ar' | 'en';
+}
+
+/** First call: idToken only. A new user sends it again with the sign-up fields. */
+export interface GoogleAuthRequest {
+  idToken: string; role?: 'CANDIDATE' | 'REFERRER'; fullName?: string; phone?: string; linkedinUrl?: string; locale?: 'ar' | 'en';
 }
 
 export interface CandidateProfile { userId: number; fullName: string; defaultCvFileId?: number; pointsBalance: number; }

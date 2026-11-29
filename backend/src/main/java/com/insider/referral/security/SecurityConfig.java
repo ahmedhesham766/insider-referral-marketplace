@@ -30,7 +30,8 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(a -> a
-                .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
+                        "/api/v1/auth/google", "/api/v1/auth/google/config").permitAll()
                 .requestMatchers("/actuator/health", "/ws/**").permitAll()
                 // only exists in the test-classpath DevServer (stand-in for signed S3 URLs); 404 in production
                 .requestMatchers("/dev-files").permitAll()

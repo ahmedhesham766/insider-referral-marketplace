@@ -71,6 +71,8 @@ app:
     http:
       url: ${SMS_HTTP_URL:}
       token: ${SMS_HTTP_TOKEN:}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}                 # OAuth web client id; empty = Google sign-in off
   push:
     provider: ${PUSH_PROVIDER:log}                   # log | fcm
     fcm:

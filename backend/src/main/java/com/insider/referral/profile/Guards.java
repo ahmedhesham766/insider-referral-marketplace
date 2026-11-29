@@ -23,7 +23,6 @@ public class Guards {
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
         if (u.getRole() != role) throw ApiException.forbidden("Only a " + role.name().toLowerCase() + " can do this");
         if (u.getStatus() != User.Status.ACTIVE) throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_BLOCKED", "Account blocked");
-        if (!u.isPhoneVerified()) throw new ApiException(HttpStatus.FORBIDDEN, "PHONE_NOT_VERIFIED", "Verify your phone number first");
         return u;
     }
 

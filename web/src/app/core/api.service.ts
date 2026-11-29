@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import {
   AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
   FileInfo, FilePurpose, HistoryEntry, Interest, Me, MyOffer, OfferCard, Opportunity, Page, PayoutPreview,
-  PointsBalance, ReferrerProfile, RegisterRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
+  PointsBalance, ReferrerProfile, RegisterRequest, GoogleAuthRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
   Verification, ChatMessage, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
   Report, ReportReason, ReportStatus, ReportAction, ReportCase, Rating, AdminUser, AdminStats, Role, BlacklistEntry,
 } from './api.models';
@@ -28,6 +28,8 @@ export class Api {
   // auth
   register(body: RegisterRequest) { return this.http.post<TokenResponse>(`${B}/auth/register`, body); }
   login(email: string, password: string) { return this.http.post<TokenResponse>(`${B}/auth/login`, { email, password }); }
+  google(body: GoogleAuthRequest) { return this.http.post<TokenResponse>(`${B}/auth/google`, body); }
+  googleConfig() { return this.http.get<{ clientId: string | null }>(`${B}/auth/google/config`); }
   /** The refresh token travels as an HttpOnly cookie; nothing to send in the body. */
   refresh() { return this.http.post<TokenResponse>(`${B}/auth/refresh`, {}); }
   logout() { return this.http.post<void>(`${B}/auth/logout`, {}); }

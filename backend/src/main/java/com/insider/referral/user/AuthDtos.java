@@ -14,9 +14,20 @@ public final class AuthDtos {
             @NotBlank @Size(min = 8, max = 100) String password,
             @NotNull Role role,
             @NotBlank @Size(max = 255) String fullName,
-            @NotBlank String phone,
+            String phone,
             @NotBlank String linkedinUrl,
             @Pattern(regexp = "ar|en") String locale) {}
+
+    /** First call sends only idToken; a new user then sends it again with the sign-up fields. */
+    public record GoogleAuthRequest(
+            @NotBlank String idToken,
+            Role role,
+            @Size(max = 255) String fullName,
+            String phone,
+            String linkedinUrl,
+            @Pattern(regexp = "ar|en") String locale) {}
+
+    public record GoogleConfigResponse(String clientId) {}
 
     public record LoginRequest(@NotBlank String email, @NotBlank String password) {}
 

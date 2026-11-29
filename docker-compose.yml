@@ -49,6 +49,7 @@ services:
       MAIL_PORT: 1025
       MAIL_ENABLED: "true"
       JWT_SECRET: change-me-change-me-change-me-change-me-change-me-0123456789
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       ADMIN_EMAIL: admin@local.test
       ADMIN_PASSWORD: admin12345
       RATE_LIMIT_STORE: db

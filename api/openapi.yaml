@@ -60,6 +60,30 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
         '401': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/google:
+    post:
+      tags: [auth]
+      operationId: googleSignIn
+      security: []
+      description: >
+        Sign in with a Google ID token. A known Google account, or an account with the same Google-verified
+        email (which gets linked), is signed in. A new account gets 404 GOOGLE_SIGNUP_REQUIRED; send the token
+        again with role, fullName and linkedinUrl (phone optional) to create it.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/GoogleAuthRequest' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/google/config:
+    get:
+      tags: [auth]
+      operationId: googleConfig
+      security: []
+      responses:
+        '200':
+          description: The OAuth client id for the Google button, or null when Google sign-in is off.
+          content: { application/json: { schema: { type: object, properties: { clientId: { type: string, nullable: true } } } } }
   /api/v1/auth/logout:
     post:
       tags: [auth]
@@ -649,14 +673,24 @@ components:
 
     RegisterRequest:
       type: object
-      required: [email, password, role, fullName, phone, linkedinUrl]
+      required: [email, password, role, fullName, linkedinUrl]
       properties:
         email: { type: string, format: email }
         password: { type: string, minLength: 8 }
         role: { type: string, enum: [CANDIDATE, REFERRER] }
         fullName: { type: string }
-        phone: { type: string, example: '01012345678' }
+        phone: { type: string, example: '01012345678', description: Optional }
         linkedinUrl: { type: string, example: 'https://www.linkedin.com/in/your-name' }
+        locale: { type: string, enum: [ar, en] }
+    GoogleAuthRequest:
+      type: object
+      required: [idToken]
+      properties:
+        idToken: { type: string, description: Google ID token (credential) from Google Identity Services }
+        role: { type: string, enum: [CANDIDATE, REFERRER] }
+        fullName: { type: string }
+        phone: { type: string }
+        linkedinUrl: { type: string }
         locale: { type: string, enum: [ar, en] }
     LoginRequest:
       type: object

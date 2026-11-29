@@ -38,8 +38,8 @@ describe('roleGuard', () => {
   afterEach(() => localStorage.clear());
 
   it('sends guests to login', () => expect(run(null, 'CANDIDATE')).toBe('/login'));
-  it('sends unverified phones to phone verification', () =>
-    expect(run({ id: 1, role: 'CANDIDATE', phoneVerified: false }, 'CANDIDATE')).toBe('/verify-phone'));
+  it('does not require a verified phone', () =>
+    expect(run({ id: 1, role: 'CANDIDATE', phoneVerified: false }, 'CANDIDATE')).toBeTrue());
   it('keeps other roles out', () =>
     expect(run({ id: 1, role: 'CANDIDATE', phoneVerified: true }, 'ADMIN')).toBe('/opportunities'));
   it('lets the right role in', () =>

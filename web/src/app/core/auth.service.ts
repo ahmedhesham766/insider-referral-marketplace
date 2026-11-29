@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, finalize, firstValueFrom, map, shareReplay, tap } from 'rxjs';
 import { Api } from './api.service';
-import { Me, RegisterRequest, Role, TokenResponse } from './api.models';
+import { GoogleAuthRequest, Me, RegisterRequest, Role, TokenResponse } from './api.models';
 
 /** Only the (non-secret) profile is kept in storage, so the UI knows who is signed in after a reload. */
 const USER = 'ir.user';
@@ -29,6 +29,7 @@ export class AuthService {
 
   login(email: string, password: string) { return this.api.login(email, password).pipe(tap(t => this.store(t))); }
   register(body: RegisterRequest) { return this.api.register(body).pipe(tap(t => this.store(t))); }
+  google(body: GoogleAuthRequest) { return this.api.google(body).pipe(tap(t => this.store(t))); }
 
   setUser(me: Me) {
     this.user.set(me);
@@ -81,7 +82,6 @@ export class AuthService {
   homeFor(me: Me | null = this.user()): string {
     if (!me) return '/login';
     if (me.role === 'ADMIN') return '/admin/stats';
-    if (!me.phoneVerified) return '/verify-phone';
     return me.role === 'CANDIDATE' ? '/opportunities' : '/referrer/requests';
   }
 

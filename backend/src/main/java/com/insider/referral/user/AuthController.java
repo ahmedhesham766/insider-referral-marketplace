@@ -45,6 +45,18 @@ public class AuthController {
         return deliver(auth.login(body, req.getRemoteAddr()), req, res);
     }
 
+    /** Sign in (or finish signing up) with a Google ID token. */
+    @PostMapping("/auth/google")
+    public TokenResponse google(@Valid @RequestBody GoogleAuthRequest body, HttpServletRequest req, HttpServletResponse res) {
+        return deliver(auth.google(body, req.getRemoteAddr()), req, res);
+    }
+
+    /** The public OAuth client id for the Google button, or null when Google sign-in is off. */
+    @GetMapping("/auth/google/config")
+    public GoogleConfigResponse googleConfig() {
+        return auth.googleConfig();
+    }
+
     /** Body token (mobile) or cookie (web). */
     @PostMapping("/auth/refresh")
     public TokenResponse refresh(@RequestBody(required = false) RefreshRequest body,

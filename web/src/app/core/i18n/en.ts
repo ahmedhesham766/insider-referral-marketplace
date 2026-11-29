@@ -294,4 +294,11 @@ export const EN: Record<string, string> = {
   'err.CAPACITY_TOO_LOW': "Capacity can't be below already accepted requests.",
   'err.VALIDATION_FAILED': 'Please check the highlighted fields.',
   'err.FORBIDDEN': "You don't have access to this.",
+  'auth.or': "or",
+  'auth.googleFinish': "Almost done. You're signing up with Google as {email}.",
+  'auth.googleCancel': "Use email and password instead",
+  'err.GOOGLE_TOKEN_INVALID': "Google sign-in failed. Please try again.",
+  'err.GOOGLE_DISABLED': "Google sign-in isn't available right now.",
+  'err.GOOGLE_EMAIL_NOT_VERIFIED': "Your Google email isn't verified.",
+  'err.NO_PHONE': "There's no phone number on this account.",
 };
