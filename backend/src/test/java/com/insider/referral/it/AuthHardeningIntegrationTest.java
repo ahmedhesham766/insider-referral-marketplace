@@ -18,7 +18,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.insider.referral.file.StorageService;
-import com.insider.referral.user.SmsSender;
 
 import jakarta.servlet.http.Cookie;
 
@@ -30,19 +29,18 @@ class AuthHardeningIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @MockBean StorageService storage;
-    @MockBean SmsSender sms;
 
-    private MockHttpServletResponse register(String email, String phone, String linkedin, boolean mobile) throws Exception {
+    private MockHttpServletResponse register(String email, String linkedin, boolean mobile) throws Exception {
         var req = post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(Map.of("email", email, "password", "password123", "role", "CANDIDATE",
-                        "fullName", "X", "phone", phone, "linkedinUrl", linkedin)));
+                        "fullName", "X", "linkedinUrl", linkedin)));
         if (mobile) req.header("X-Client", "mobile");
         return mvc.perform(req).andExpect(status().isCreated()).andReturn().getResponse();
     }
 
     @Test
     void browserGetsHttpOnlyCookieAndNoTokenInBody() throws Exception {
-        MockHttpServletResponse res = register("web@hard.test", "01088880001", "linkedin.com/in/hard-web", false);
+        MockHttpServletResponse res = register("web@hard.test", "linkedin.com/in/hard-web", false);
         assertThat(json.readTree(res.getContentAsString()).has("refreshToken")).isFalse();
         String setCookie = res.getHeader("Set-Cookie");
         assertThat(setCookie).contains("ir_refresh=").contains("HttpOnly").contains("SameSite=Strict").contains("Path=/api/v1/auth");
@@ -64,7 +62,7 @@ class AuthHardeningIntegrationTest {
 
     @Test
     void mobileGetsRefreshTokenInBody() throws Exception {
-        MockHttpServletResponse res = register("app@hard.test", "01088880002", "linkedin.com/in/hard-app", true);
+        MockHttpServletResponse res = register("app@hard.test", "linkedin.com/in/hard-app", true);
         String token = json.readTree(res.getContentAsString()).get("refreshToken").asText();
         mvc.perform(post("/api/v1/auth/refresh").header("X-Client", "mobile").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsBytes(Map.of("refreshToken", token))))
@@ -73,7 +71,7 @@ class AuthHardeningIntegrationTest {
 
     @Test
     void failedLoginsAreCountedEvenThoughTheLoginRollsBack() throws Exception {
-        register("brute@hard.test", "01088880003", "linkedin.com/in/hard-brute", false);
+        register("brute@hard.test", "linkedin.com/in/hard-brute", false);
         byte[] wrong = json.writeValueAsBytes(Map.of("email", "brute@hard.test", "password", "wrong-password"));
         for (int i = 0; i < 10; i++) {
             mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrong)).andExpect(status().isUnauthorized());

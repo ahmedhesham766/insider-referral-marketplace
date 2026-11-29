@@ -13,7 +13,7 @@ import lombok.Setter;
 public class BlacklistEntry {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private String phone;
+    private String email;
     private String linkedinUrl;
     private String reason;
     private Long userId;

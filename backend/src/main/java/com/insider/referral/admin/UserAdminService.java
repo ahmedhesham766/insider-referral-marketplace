@@ -36,7 +36,7 @@ import com.insider.referral.user.UserRepository;
 /** Spec 7, 11: user search, block / unblock, blacklist. Every action is audit-logged. */
 @Service
 public class UserAdminService {
-    public record AdminUserDto(Long id, Role role, String fullName, String email, String phone, boolean phoneVerified,
+    public record AdminUserDto(Long id, Role role, String fullName, String email,
                                String linkedinUrl, User.Status status, Instant createdAt, Instant blockedAt,
                                String blockedReason, String companyName, String roleTitle,
                                ReferrerProfile.VerificationStatus verificationStatus,
@@ -86,7 +86,7 @@ public class UserAdminService {
     }
 
     /**
-     * Block = can't log in (tokens revoked, every request rejected by the auth filter), phone + LinkedIn
+     * Block = can't log in (tokens revoked, every request rejected by the auth filter), email + LinkedIn
      * blacklisted against re-registration, open offers / requests closed with refunds and notifications.
      */
     @Transactional
@@ -101,7 +101,7 @@ public class UserAdminService {
 
         BlacklistEntry b = new BlacklistEntry();
         b.setUserId(userId);
-        b.setPhone(u.getPhone());
+        b.setEmail(u.getEmail());
         b.setLinkedinUrl(u.getLinkedinUrl());
         b.setReason(reason);
         b.setCreatedAt(now);
@@ -152,7 +152,7 @@ public class UserAdminService {
                 if (withStats) stats = presenter.stats(u.getId());
             }
         }
-        return new AdminUserDto(u.getId(), u.getRole(), name, u.getEmail(), u.getPhone(), u.isPhoneVerified(),
+        return new AdminUserDto(u.getId(), u.getRole(), name, u.getEmail(),
                 u.getLinkedinUrl(), u.getStatus(), u.getCreatedAt(), u.getBlockedAt(), u.getBlockedReason(), company,
                 roleTitle, vs, dm, stats);
     }

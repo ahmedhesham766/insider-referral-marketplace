@@ -26,7 +26,6 @@ import com.insider.referral.common.ApiException;
 import com.insider.referral.file.StorageService;
 import com.insider.referral.user.GoogleTokenVerifier;
 import com.insider.referral.user.GoogleTokenVerifier.GoogleIdentity;
-import com.insider.referral.user.SmsSender;
 
 /** Sign in with Google: sign-up completion, linking by email, no password login for Google-only accounts. */
 @SpringBootTest(properties = {"app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
@@ -36,7 +35,6 @@ class GoogleSignInIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @MockBean StorageService storage;
-    @MockBean SmsSender sms;
     @MockBean GoogleTokenVerifier google;
 
     private ResultActions google(Map<String, Object> body) throws Exception {
@@ -54,13 +52,13 @@ class GoogleSignInIntegrationTest {
                 "linkedinUrl", "linkedin.com/in/google-new"));
         String access = json.readTree(google(signup).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString()).get("accessToken").asText();
-        // no phone number and no SMS check needed to use the app
+        // no phone number needed to use the app
         mvc.perform(get("/api/v1/candidate/profile").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
 
         google(Map.of("idToken", "tok-new")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.user.email").value("new.user@gmail.com"))
-                .andExpect(jsonPath("$.user.phoneVerified").value(false))
+                .andExpect(jsonPath("$.user.phone").doesNotExist())
                 .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("ir_refresh=")));
 
         // next time the token alone is enough
@@ -76,7 +74,7 @@ class GoogleSignInIntegrationTest {
     void existingPasswordAccountIsLinkedByVerifiedEmail() throws Exception {
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(Map.of("email", "linked@example.com", "password", "password123", "role", "REFERRER",
-                        "fullName", "Linked", "phone", "01077770002", "linkedinUrl", "linkedin.com/in/google-linked"))))
+                        "fullName", "Linked", "linkedinUrl", "linkedin.com/in/google-linked"))))
                 .andExpect(status().isCreated());
         when(google.verify("tok-link")).thenReturn(new GoogleIdentity("sub-link", "linked@example.com", "Linked"));
 
@@ -100,7 +98,7 @@ class GoogleSignInIntegrationTest {
     @Test
     void signUpCannotCreateAdmins() throws Exception {
         when(google.verify(eq("tok-admin"))).thenReturn(new GoogleIdentity("sub-admin", "boss@example.com", "Boss"));
-        google(Map.of("idToken", "tok-admin", "role", "ADMIN", "fullName", "Boss", "phone", "01077770003",
+        google(Map.of("idToken", "tok-admin", "role", "ADMIN", "fullName", "Boss",
                 "linkedinUrl", "linkedin.com/in/google-boss")).andExpect(status().isForbidden());
     }
 }

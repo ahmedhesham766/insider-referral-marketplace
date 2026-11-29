@@ -91,17 +91,6 @@ public class AuthController {
                 .build().toString();
     }
 
-    @PostMapping("/auth/phone/otp")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public void sendPhoneOtp(@AuthenticationPrincipal AuthPrincipal me) {
-        auth.sendPhoneOtp(me.id());
-    }
-
-    @PostMapping("/auth/phone/verify")
-    public MeResponse verifyPhone(@AuthenticationPrincipal AuthPrincipal me, @Valid @RequestBody VerifyPhoneRequest body) {
-        return auth.verifyPhone(me.id(), body.code());
-    }
-
     @GetMapping("/me")
     public MeResponse me(@AuthenticationPrincipal AuthPrincipal me) {
         return auth.me(me.id());

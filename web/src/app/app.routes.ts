@@ -5,7 +5,6 @@ export const routes: Routes = [
   { path: '', loadComponent: () => import('./features/common/landing.component').then(m => m.LandingComponent) },
   { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./features/auth/login.component').then(m => m.LoginComponent) },
   { path: 'register', canActivate: [guestGuard], loadComponent: () => import('./features/auth/register.component').then(m => m.RegisterComponent) },
-  { path: 'verify-phone', canActivate: [authGuard], loadComponent: () => import('./features/auth/verify-phone.component').then(m => m.VerifyPhoneComponent) },
 
   { path: 'opportunities', loadComponent: () => import('./features/opportunities/opportunity-list.component').then(m => m.OpportunityListComponent) },
   { path: 'opportunities/:id', loadComponent: () => import('./features/opportunities/opportunity-detail.component').then(m => m.OpportunityDetailComponent) },

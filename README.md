@@ -30,7 +30,7 @@ npm install
 API_TARGET=http://localhost:8090 npm start     # http://localhost:4200
 ```
 
-Admin login: `admin@local.test` / `admin12345`. Phone OTP codes appear in the backend log as `[DEV SMS]`.
+Admin login: `admin@local.test` / `admin12345`.
 
 ## Run locally with Docker
 
@@ -43,7 +43,7 @@ docker compose up --build
 - MinIO console: http://localhost:9001 (minioadmin / minioadmin)
 - Mailpit (dev inbox for notification emails): http://localhost:8025
 - Seeded admin: `admin@local.test` / `admin12345` (set via `ADMIN_EMAIL` / `ADMIN_PASSWORD`)
-- Phone numbers are optional and not verified by SMS. (The OTP endpoints still exist; codes go to the backend log while `SMS_PROVIDER` is `log`.)
+- Accounts have no phone number: sign up with email + password or with Google.
 
 Backend only (needs PostgreSQL on :5432 and MinIO on :9000, e.g. `docker compose up db minio minio-init`):
 
@@ -65,7 +65,6 @@ files have not been run yet** — try them on a staging server first.
 
 | Setting | Values |
 |---|---|
-| `SMS_PROVIDER` | `log` (dev), `twilio` (`TWILIO_*`), `http` (`SMS_HTTP_URL` + `SMS_HTTP_TOKEN`: JSON `{to,text,sender}`, fits most Egyptian gateways) |
 | `GOOGLE_CLIENT_ID` | Turns on "Continue with Google". Create an OAuth 2.0 *Web application* client in Google Cloud Console and add your site (e.g. `http://localhost:4200`) under *Authorized JavaScript origins*. Empty = button hidden |
 | `PUSH_PROVIDER` | `log` (dev), `fcm` (`FCM_CREDENTIALS_FILE` = Firebase service-account JSON; dead device tokens are removed) |
 | `MAIL_*` | SMTP for the bilingual HTML emails (links use `WEB_BASE_URL`) |
@@ -93,7 +92,7 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 | `RequestStateMachineTest` | every allowed transition, actor permissions, terminal states, no step skipping |
 | `ReferralRequestServiceTest` | one-active-request rule, re-request rules, points charge/refund, capacity, CLEAR, expiry, interview confirmation, rejection feedback, ownership |
 | `PublicReferrerViewTest` | anonymous referrers never expose name / photo / LinkedIn / user id |
-| `ReferralLifecycleIntegrationTest` | HTTP end-to-end: sign-up, phone OTP, LinkedIn verification by admin, dedup, anonymity, full lifecycle, CLEAR refund, authorization |
+| `ReferralLifecycleIntegrationTest` | HTTP end-to-end: sign-up, LinkedIn verification by admin, dedup, anonymity, full lifecycle, CLEAR refund, authorization |
 | `Phases5to7IntegrationTest` | HTTP end-to-end: chat (masking, attachments, access), proofs, Direct + Via-platform payments, commission dues and the overdue accept-block, interview dispute resolved by admin, report → block (blacklist, cancellations, refunds, login refused), unblock, ratings, admin stats |
 | `ContactMaskerTest` | phones (incl. Arabic digits), emails (incl. "at/dot"), WhatsApp / Telegram / LinkedIn links masked; normal text untouched |
 | `AuthHardeningIntegrationTest` | refresh cookie (HttpOnly, rotation, reuse rejected, logout), mobile token in body, failed logins counted across rollbacks |
@@ -106,7 +105,7 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 
 | Phase | Backend | Angular | Flutter |
 |---|---|---|---|
-| 1 Foundation — monorepo, compose, OpenAPI, JWT + refresh rotation, phone OTP, roles, file upload, AR/EN + RTL | ✅ | ✅ | ⏳ |
+| 1 Foundation — monorepo, compose, OpenAPI, JWT + refresh rotation, roles, file upload, AR/EN + RTL | ✅ | ✅ | ⏳ |
 | 2 Onboarding & LinkedIn-OTP verification, admin queue | ✅ | ✅ | ⏳ |
 | 3 Opportunities, dedup, join as referrer, company-wide + interest notifications | ✅ | ✅ | ⏳ |
 | 4 Points + daily reset, state machine, rejection, CLEAR, expiry jobs, history + timeline | ✅ | ✅ | ⏳ |
@@ -130,7 +129,7 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 - **Disputes**: candidate can dispute a referrer's interview claim (stops auto-confirm). Either party can
   report from ACCEPTED onward. Admin case file = request, timeline, chat, proofs; actions: dismiss,
   block reported / reporter, confirm interview, close without payment. All audit-logged.
-- **Blocking**: login refused immediately, tokens revoked, phone + LinkedIn blacklisted. A blocked referrer's
+- **Blocking**: login refused immediately, tokens revoked, email + LinkedIn blacklisted. A blocked referrer's
   offers close (pending candidates refunded); a blocked candidate's pending requests become `CANCELLED`
   (new terminal status, no refund). Unblock removes the blacklist entries.
 - **Ratings**: after COMPLETED / NOT_SELECTED; candidate→referrer feeds the public track record,
@@ -157,4 +156,4 @@ Every `[CONFIG]` value from the spec is a runtime setting (`SettingKey`), editab
 - **Points** reset at 00:00 Africa/Cairo and are also lazily reset on access; refunds are capped at the daily allowance and happen once per request.
 - **Capacity** counts accepted requests; an accepted request that expires frees its slot.
 - Blocked users lose access immediately (checked on every request, not only at token expiry).
-- LinkedIn URLs and Egyptian phone numbers are normalized before uniqueness/blacklist checks.
+- Emails and LinkedIn URLs are normalized before uniqueness/blacklist checks.

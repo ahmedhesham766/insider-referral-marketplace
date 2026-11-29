@@ -27,11 +27,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.insider.referral.file.StorageService;
-import com.insider.referral.user.SmsSender;
 
 /**
  * End-to-end over HTTP against real PostgreSQL (Flyway migrations + Hibernate schema validation):
- * sign-up, phone OTP, LinkedIn verification by admin, opportunity + dedup, anonymity,
+ * sign-up, LinkedIn verification by admin, opportunity + dedup, anonymity,
  * request lifecycle, points, CLEAR refund and authorization.
  */
 @SpringBootTest(properties = {
@@ -48,21 +47,18 @@ class ReferralLifecycleIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @MockBean StorageService storage;
-    @MockBean SmsSender sms;
 
     @Test
     void fullReferralFlow() throws Exception {
         when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
 
-        // --- sign up both sides + phone OTP
-        String referrer = register("REFERRER", "ref@test.local", REFERRER_NAME, "01011111111", "https://www.linkedin.com/in/ref-one/");
-        String candidate = register("CANDIDATE", "cand@test.local", "Cand Idate", "01022222222", "linkedin.com/in/cand-one");
-        verifyPhone(referrer, "+201011111111");
-        verifyPhone(candidate, "+201022222222");
+        // --- sign up both sides
+        String referrer = register("REFERRER", "ref@test.local", REFERRER_NAME, "https://www.linkedin.com/in/ref-one/");
+        String candidate = register("CANDIDATE", "cand@test.local", "Cand Idate", "linkedin.com/in/cand-one");
 
         // duplicate LinkedIn with different formatting is refused
         post(null, "/api/v1/auth/register", Map.of("email", "x@test.local", "password", "password123", "role", "CANDIDATE",
-                "fullName", "X", "phone", "01033333333", "linkedinUrl", "http://linkedin.com/in/CAND-ONE?x=1"))
+                "fullName", "X", "linkedinUrl", "http://linkedin.com/in/CAND-ONE?x=1"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LINKEDIN_TAKEN"));
 
         // --- unverified referrer can't post
@@ -150,9 +146,9 @@ class ReferralLifecycleIntegrationTest {
                 "seniority", "SENIOR", "location", "Cairo", "capacity", 5);
     }
 
-    private String register(String role, String email, String name, String phone, String linkedin) throws Exception {
+    private String register(String role, String email, String name, String linkedin) throws Exception {
         JsonNode r = body(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123",
-                "role", role, "fullName", name, "phone", phone, "linkedinUrl", linkedin)).andExpect(status().isCreated()));
+                "role", role, "fullName", name, "linkedinUrl", linkedin)).andExpect(status().isCreated()));
         return r.get("accessToken").asText();
     }
 
@@ -161,15 +157,6 @@ class ReferralLifecycleIntegrationTest {
                 .andExpect(status().isOk())).get("accessToken").asText();
     }
 
-    private void verifyPhone(String token, String phone) throws Exception {
-        post(token, "/api/v1/auth/phone/otp", Map.of()).andExpect(status().isAccepted());
-        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
-        verify(sms, atLeastOnce()).send(eq(phone), text.capture());
-        Matcher m = Pattern.compile("(\\d{6})").matcher(text.getValue());
-        assertThat(m.find()).isTrue();
-        post(token, "/api/v1/auth/phone/verify", Map.of("code", m.group(1)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.phoneVerified").value(true));
-    }
 
     private long uploadCv(String token) throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "cv.pdf", "application/pdf",

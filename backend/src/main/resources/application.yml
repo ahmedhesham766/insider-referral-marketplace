@@ -61,16 +61,6 @@ app:
       port: ${WS_RELAY_PORT:61613}
       login: ${WS_RELAY_LOGIN:guest}
       passcode: ${WS_RELAY_PASSCODE:guest}
-  sms:
-    provider: ${SMS_PROVIDER:log}                    # log | twilio | http
-    sender-name: ${SMS_SENDER_NAME:InsiderRef}
-    twilio:
-      account-sid: ${TWILIO_ACCOUNT_SID:}
-      auth-token: ${TWILIO_AUTH_TOKEN:}
-      from: ${TWILIO_FROM:}
-    http:
-      url: ${SMS_HTTP_URL:}
-      token: ${SMS_HTTP_TOKEN:}
   google:
     client-id: ${GOOGLE_CLIENT_ID:}                 # OAuth web client id; empty = Google sign-in off
   push:

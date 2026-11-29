@@ -44,7 +44,6 @@ public class AdminSeeder implements ApplicationRunner {
         admin.setRole(Role.ADMIN);
         admin.setEmail(Normalizers.email(email));
         admin.setPasswordHash(encoder.encode(password));
-        admin.setPhoneVerified(true);
         admin.setCreatedAt(Instant.now(clock));
         users.save(admin);
         log.info("Seeded admin account {}", email);

@@ -18,17 +18,17 @@ export const TERMINAL_STATUSES: RequestStatus[] =
 export interface ErrorBody { code: string; message: string; fields?: Record<string, string>; }
 
 export interface Me {
-  id: number; role: Role; email: string; phone?: string; phoneVerified: boolean; linkedinUrl?: string; locale: string;
+  id: number; role: Role; email: string; linkedinUrl?: string; locale: string;
 }
 export interface TokenResponse { accessToken: string; refreshToken: string; expiresIn: number; user: Me; }
 export interface RegisterRequest {
-  email: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string; phone?: string;
+  email: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string;
   linkedinUrl: string; locale?: 'ar' | 'en';
 }
 
 /** First call: idToken only. A new user sends it again with the sign-up fields. */
 export interface GoogleAuthRequest {
-  idToken: string; role?: 'CANDIDATE' | 'REFERRER'; fullName?: string; phone?: string; linkedinUrl?: string; locale?: 'ar' | 'en';
+  idToken: string; role?: 'CANDIDATE' | 'REFERRER'; fullName?: string; linkedinUrl?: string; locale?: 'ar' | 'en';
 }
 
 export interface CandidateProfile { userId: number; fullName: string; defaultCvFileId?: number; pointsBalance: number; }
@@ -134,7 +134,7 @@ export interface ReportCase {
 export interface Rating { requestId: number; stars: number; comment?: string; createdAt: string; }
 
 export interface AdminUser {
-  id: number; role: Role; fullName?: string; email: string; phone?: string; phoneVerified: boolean; linkedinUrl?: string;
+  id: number; role: Role; fullName?: string; email: string; linkedinUrl?: string;
   status: 'ACTIVE' | 'BLOCKED'; createdAt: string; blockedAt?: string; blockedReason?: string; companyName?: string;
   roleTitle?: string; verificationStatus?: VerificationStatus; displayMode?: DisplayMode; referrerStats?: ReferrerStats;
 }
@@ -143,4 +143,4 @@ export interface AdminStats {
   gmv: number; revenueCollected: number; commissionOutstanding: number; openReports: number; pendingVerifications: number;
 }
 
-export interface BlacklistEntry { id: number; phone?: string; linkedinUrl?: string; reason?: string; userId?: number; createdAt: string; }
+export interface BlacklistEntry { id: number; email?: string; linkedinUrl?: string; reason?: string; userId?: number; createdAt: string; }

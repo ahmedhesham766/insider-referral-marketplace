@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface BlacklistRepository extends JpaRepository<BlacklistEntry, Long> {
-    boolean existsByPhone(String phone);
+    boolean existsByEmailIgnoreCase(String email);
     boolean existsByLinkedinUrl(String linkedinUrl);
     List<BlacklistEntry> findAllByOrderByCreatedAtDesc();
 

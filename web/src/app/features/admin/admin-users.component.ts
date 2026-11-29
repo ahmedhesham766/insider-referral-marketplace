@@ -36,7 +36,6 @@ import { Toast, TrackRecordComponent } from '../../shared/shared';
                 <div class="small muted" dir="ltr">{{ u.email }}</div></td>
               <td class="small">{{ 'actor.' + u.role | t }}
                 @if (u.companyName) { <div class="muted">{{ u.roleTitle }} · {{ u.companyName }}</div> }</td>
-              <td class="small" dir="ltr">{{ u.phone }}</td>
               <td><span class="badge" [attr.data-tone]="u.status === 'BLOCKED' ? 'bad' : 'good'">{{ 'admin.userStatus.' + u.status | t }}</span></td>
             </tr>
           }
@@ -79,7 +78,7 @@ export class AdminUsersComponent implements OnInit {
             <span class="badge" [attr.data-tone]="x.status === 'BLOCKED' ? 'bad' : 'good'">{{ 'admin.userStatus.' + x.status | t }}</span>
           </div>
           <span class="muted">{{ 'actor.' + x.role | t }} · {{ 'admin.since' | t: { t: i18n.date(x.createdAt, false) } }}</span>
-          <div class="small" dir="ltr">{{ x.email }} · {{ x.phone }} @if (x.phoneVerified) { ✓ }</div>
+          <div class="small" dir="ltr">{{ x.email }}</div>
           @if (x.linkedinUrl) { <a class="small" [href]="'https://www.' + x.linkedinUrl" target="_blank" rel="noopener" dir="ltr">{{ x.linkedinUrl }} ↗</a> }
           @if (x.role === 'REFERRER') {
             <div class="small">{{ x.roleTitle }} · {{ x.companyName }} ·
@@ -131,7 +130,7 @@ export class AdminUserComponent implements OnInit {
   }
 }
 
-/** Phones and LinkedIn profiles that can't register again (spec 7). Unblocking a user removes their entries. */
+/** Emails and LinkedIn profiles that can't register again (spec 7). Unblocking a user removes their entries. */
 @Component({
   selector: 'app-admin-blacklist',
   standalone: true,
@@ -145,7 +144,7 @@ export class AdminUserComponent implements OnInit {
       <div class="card" style="overflow-x:auto"><table><tbody>
         @for (b of items(); track b.id) {
           <tr>
-            <td dir="ltr" class="small">{{ b.phone }}</td>
+            <td dir="ltr" class="small">{{ b.email }}</td>
             <td dir="ltr" class="small">{{ b.linkedinUrl }}</td>
             <td class="small user-text">{{ b.reason }}</td>
             <td class="small muted">{{ i18n.date(b.createdAt) }}</td>

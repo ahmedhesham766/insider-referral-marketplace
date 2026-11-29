@@ -22,8 +22,6 @@ public class User {
     private String email;
     private String passwordHash;
     private String googleSub;
-    private String phone;
-    private boolean phoneVerified;
     private String linkedinUrl;
 
     @Enumerated(EnumType.STRING)

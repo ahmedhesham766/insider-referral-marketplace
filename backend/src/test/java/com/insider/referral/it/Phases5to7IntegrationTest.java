@@ -31,7 +31,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.insider.referral.file.StorageService;
 import com.insider.referral.payment.PaymentService;
-import com.insider.referral.user.SmsSender;
 
 /**
  * Phases 5-7 end-to-end over HTTP on real PostgreSQL: chat + masking + attachments, proofs,
@@ -53,9 +52,8 @@ class Phases5to7IntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired PaymentService paymentService;
     @MockBean StorageService storage;
-    @MockBean SmsSender sms;
 
-    record User(String token, String email, String phone, String linkedin) {}
+    record User(String token, String email, String linkedin) {}
 
     @Test
     void chatPaymentsReportsBlockingRatings() throws Exception {
@@ -222,8 +220,12 @@ class Phases5to7IntegrationTest {
         login(cand4.email, "password123", 403);                                               // ACCOUNT_BLOCKED
         get(platform.token, "/api/v1/requests/" + req4).andExpect(jsonPath("$.status").value("CANCELLED"));
         get(direct.token, "/api/v1/requests/" + req5).andExpect(jsonPath("$.status").value("CANCELLED"));
+        // the blocked email and LinkedIn can't sign up again
+        post(null, "/api/v1/auth/register", Map.of("email", cand4.email.toUpperCase(), "password", "password123",
+                "role", "CANDIDATE", "fullName", "Again", "linkedinUrl", "linkedin.com/in/fresh-" + SEQ.incrementAndGet()))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("BLACKLISTED"));
         post(null, "/api/v1/auth/register", Map.of("email", "again" + SEQ.incrementAndGet() + "@test.local", "password", "password123",
-                "role", "CANDIDATE", "fullName", "Again", "phone", cand4.phone, "linkedinUrl", "linkedin.com/in/fresh-" + SEQ.get()))
+                "role", "CANDIDATE", "fullName", "Again", "linkedinUrl", cand4.linkedin))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("BLACKLISTED"));
 
         long cand4Id = body(get(admin, "/api/v1/admin/users?q=" + cand4.email)).get("content").get(0).get("id").asLong();
@@ -280,18 +282,11 @@ class Phases5to7IntegrationTest {
     private User register(String role) throws Exception {
         int n = SEQ.incrementAndGet();
         String email = role.toLowerCase() + n + "@p57.test";
-        String phone = "0111" + String.format("%07d", n);
         String linkedin = "linkedin.com/in/p57-" + n;
         String token = body(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", role,
-                "fullName", role + " " + n, "phone", phone, "linkedinUrl", linkedin)).andExpect(status().isCreated()))
+                "fullName", role + " " + n, "linkedinUrl", linkedin)).andExpect(status().isCreated()))
                 .get("accessToken").asText();
-        post(token, "/api/v1/auth/phone/otp", Map.of()).andExpect(status().isAccepted());
-        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
-        verify(sms, atLeastOnce()).send(eq("+20" + phone.substring(1)), text.capture());
-        Matcher m = Pattern.compile("(\\d{6})").matcher(text.getValue());
-        assertThat(m.find()).isTrue();
-        post(token, "/api/v1/auth/phone/verify", Map.of("code", m.group(1))).andExpect(status().isOk());
-        return new User(token, email, phone, linkedin);
+        return new User(token, email, linkedin);
     }
 
     private long offerOf(long opportunityId, int index) throws Exception {

@@ -12,7 +12,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmailIgnoreCase(String email);
     Optional<User> findByGoogleSub(String googleSub);
     boolean existsByEmailIgnoreCase(String email);
-    boolean existsByPhone(String phone);
     boolean existsByLinkedinUrl(String linkedinUrl);
     boolean existsByRole(Role role);
 
@@ -21,7 +20,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
            where (:role is null or u.role = :role)
              and (:status is null or u.status = :status)
              and (:q is null or lower(u.email) like lower(concat('%', cast(:q as string), '%'))
-                  or u.phone like concat('%', cast(:q as string), '%')
                   or lower(u.linkedinUrl) like lower(concat('%', cast(:q as string), '%')))
            order by u.createdAt desc
            """)

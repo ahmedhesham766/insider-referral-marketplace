@@ -9,7 +9,6 @@ public enum SettingKey {
     PROOF_MAX_BYTES("proof.maxBytes", "10485760"),
     PLATFORM_LINKEDIN_URL("verification.platformLinkedinUrl", "https://www.linkedin.com/company/insider-referral"),
     VERIFICATION_OTP_TTL_HOURS("verification.otpTtlHours", "48"),
-    PHONE_OTP_TTL_MINUTES("phone.otpTtlMinutes", "10"),
     DEFAULT_OFFER_PRICE("offer.defaultPrice", "200"),
     DAILY_POINTS("points.daily", "10"),
     REQUEST_POINT_COST("points.requestCost", "1"),

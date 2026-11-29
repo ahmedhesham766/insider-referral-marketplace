@@ -31,7 +31,6 @@ import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
           <label>{{ 'auth.email' | t }} <input type="email" formControlName="email" autocomplete="email" dir="ltr"></label>
           <label>{{ 'auth.password' | t }} <input type="password" formControlName="password" autocomplete="new-password" minlength="8"></label>
         }
-        <label>{{ 'auth.phone' | t }} <span class="muted small">({{ 'common.optional' | t }})</span> <input type="tel" formControlName="phone" placeholder="01xxxxxxxxx" dir="ltr" autocomplete="tel"></label>
         <label>{{ 'auth.linkedin' | t }}
           <input type="url" formControlName="linkedinUrl" placeholder="https://www.linkedin.com/in/your-name" dir="ltr">
         </label>
@@ -53,7 +52,6 @@ export class RegisterComponent {
     fullName: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8)]],
-    phone: [''],
     linkedinUrl: ['', Validators.required],
   });
 
@@ -91,17 +89,16 @@ export class RegisterComponent {
     this.busy.set(true);
     this.error.set('');
     const v = this.form.getRawValue();
-    const phone = v.phone.trim() || undefined;
     const pending = this.g.pending();
     const done = {
       next: (t: { user: Me }) => { this.g.pending.set(null); this.router.navigateByUrl(this.auth.homeFor(t.user)); },
       error: (e: unknown) => { this.error.set(this.i18n.error(e)); this.busy.set(false); },
     };
     if (pending) {
-      this.auth.google({ idToken: pending.idToken, role: v.role, fullName: v.fullName, phone, linkedinUrl: v.linkedinUrl,
+      this.auth.google({ idToken: pending.idToken, role: v.role, fullName: v.fullName, linkedinUrl: v.linkedinUrl,
         locale: this.i18n.lang() }).subscribe(done);
     } else {
-      this.auth.register({ ...v, phone, locale: this.i18n.lang() }).subscribe(done);
+      this.auth.register({ ...v, locale: this.i18n.lang() }).subscribe(done);
     }
   }
 }

@@ -33,8 +33,6 @@ export class Api {
   /** The refresh token travels as an HttpOnly cookie; nothing to send in the body. */
   refresh() { return this.http.post<TokenResponse>(`${B}/auth/refresh`, {}); }
   logout() { return this.http.post<void>(`${B}/auth/logout`, {}); }
-  sendPhoneOtp() { return this.http.post<void>(`${B}/auth/phone/otp`, {}); }
-  verifyPhone(code: string) { return this.http.post<Me>(`${B}/auth/phone/verify`, { code }); }
   me() { return this.http.get<Me>(`${B}/me`); }
 
   // profiles

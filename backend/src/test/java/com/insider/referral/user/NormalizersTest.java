@@ -24,12 +24,4 @@ class NormalizersTest {
         assertThatThrownBy(() -> Normalizers.linkedin("https://linkedin.com/feed")).isInstanceOf(ApiException.class);
     }
 
-    @Test
-    void egyptianPhonesBecomeE164() {
-        assertThat(Normalizers.phone("010 1234 5678")).isEqualTo("+201012345678");
-        assertThat(Normalizers.phone("+20 101-234-5678")).isEqualTo("+201012345678");
-        assertThat(Normalizers.phone("00201012345678")).isEqualTo("+201012345678");
-        assertThat(Normalizers.phone("201012345678")).isEqualTo("+201012345678");
-        assertThatThrownBy(() -> Normalizers.phone("12")).isInstanceOf(ApiException.class);
-    }
 }
