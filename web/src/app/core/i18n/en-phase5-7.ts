@@ -16,7 +16,7 @@ export const EN_5_7: Record<string, string> = {
   'chat.attach': 'Attach an image or PDF',
   'chat.send': 'Send',
   'chat.readOnly': 'This request has ended; the chat is read-only.',
-  'chat.opensOnAccept': 'The chat opens when the referrer accepts the request.',
+  'chat.opensOnReview': 'The chat opens when the referrer opens your request.',
 
   'proof.title': 'Proofs',
   'proof.none': 'No proofs yet.',
@@ -163,8 +163,8 @@ export const EN_5_7: Record<string, string> = {
   'notif.REPORT_OUTCOME': 'A report on request #{requestId} was resolved',
   'notif.ACCOUNT_BLOCKED': 'Your account was blocked',
 
-  'err.CHAT_CLOSED': 'The chat is open from acceptance until the request ends.',
-  'err.CHAT_NOT_OPEN': 'The chat opens when the referrer accepts.',
+  'err.CHAT_CLOSED': "The chat is open from the referrer's review until the request ends.",
+  'err.CHAT_NOT_OPEN': 'The chat opens when the referrer opens your request.',
   'err.EMPTY_MESSAGE': 'Write something or attach a file.',
   'err.PROOF_NOT_APPLICABLE': "This proof doesn't fit the request's current step.",
   'err.PROOF_REQUIRED': 'Attach the transfer screenshot.',

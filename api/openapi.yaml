@@ -415,7 +415,7 @@ paths:
     post:
       tags: [chat]
       operationId: sendChat
-      description: Writable from ACCEPTED until the request ends. Phone numbers, emails and contact links are replaced by [hidden] before storage. The other party receives it on /user/queue/chat.
+      description: Writable from UNDER_REVIEW (the referrer opened the request) until the request ends. Phone numbers, emails and contact links are replaced by [hidden] before storage. The other party receives it on /user/queue/chat.
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SendChat' } } } }
       responses:

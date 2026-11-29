@@ -16,7 +16,7 @@ export const AR_5_7: Record<string, string> = {
   'chat.attach': 'ارفق صورة أو PDF',
   'chat.send': 'ابعت',
   'chat.readOnly': 'الطلب خلص؛ الشات للقراءة بس.',
-  'chat.opensOnAccept': 'الشات بيفتح أول ما الموظف يقبل الطلب.',
+  'chat.opensOnReview': 'الشات بيفتح أول ما الموظف يفتح طلبك.',
 
   'proof.title': 'الإثباتات',
   'proof.none': 'لسه مفيش إثباتات.',
@@ -163,8 +163,8 @@ export const AR_5_7: Record<string, string> = {
   'notif.REPORT_OUTCOME': 'بلاغ على طلب رقم {requestId} اتحل',
   'notif.ACCOUNT_BLOCKED': 'حسابك اتوقف',
 
-  'err.CHAT_CLOSED': 'الشات مفتوح من القبول لحد ما الطلب يخلص.',
-  'err.CHAT_NOT_OPEN': 'الشات بيفتح لما الموظف يقبل.',
+  'err.CHAT_CLOSED': 'الشات مفتوح من أول ما الموظف يفتح الطلب لحد ما الطلب يخلص.',
+  'err.CHAT_NOT_OPEN': 'الشات بيفتح أول ما الموظف يفتح طلبك.',
   'err.EMPTY_MESSAGE': 'اكتب حاجة أو ارفق ملف.',
   'err.PROOF_NOT_APPLICABLE': 'الإثبات ده مش مناسب للمرحلة الحالية.',
   'err.PROOF_REQUIRED': 'ارفق سكرين شوت التحويل.',

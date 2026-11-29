@@ -29,7 +29,8 @@ import com.insider.referral.request.ReferralRequestService.Actor;
 import com.insider.referral.request.RequestStatus;
 
 /**
- * Spec 6.5: 1:1 chat per request. Opens at ACCEPTED, writable while the request is live,
+ * Spec 6.5: 1:1 chat per request. Opens once the referrer opens the request to review it (so they can ask
+ * questions or say "apply on the company site first" before deciding), writable while the request is live,
  * readable forever after. Messages are masked before storage; the other side gets them over
  * WebSocket at /user/queue/chat. Sender identity is expressed as a role, never a user id.
  */
@@ -37,7 +38,8 @@ import com.insider.referral.request.RequestStatus;
 public class ChatService {
     /** Statuses in which both parties can still write. */
     static final Set<RequestStatus> WRITABLE =
-            EnumSet.of(RequestStatus.ACCEPTED, RequestStatus.REFERRED, RequestStatus.INTERVIEW_SCHEDULED, RequestStatus.PAID);
+            EnumSet.of(RequestStatus.UNDER_REVIEW, RequestStatus.ACCEPTED, RequestStatus.REFERRED,
+                    RequestStatus.INTERVIEW_SCHEDULED, RequestStatus.PAID);
 
     public record ChatMessageDto(Long id, Long requestId, ActorType senderRole, boolean mine, String body,
                                  Long attachmentFileId, Instant createdAt) {}
@@ -75,7 +77,7 @@ public class ChatService {
         ReferralRequest r = requests.getVisible(requestId, actor);
         // Admins can always write (spec 7: "contact both parties via an admin message"), even after the request ended.
         if (!admin && !WRITABLE.contains(r.getStatus())) {
-            throw ApiException.conflict("CHAT_CLOSED", "Chat is open from acceptance until the request ends");
+            throw ApiException.conflict("CHAT_CLOSED", "Chat is open from the referrer's review until the request ends");
         }
         String text = body.body() == null ? null : body.body().strip();
         if ((text == null || text.isEmpty()) && body.attachmentFileId() == null) {
@@ -112,20 +114,17 @@ public class ChatService {
         return toDto(m, r, actor.userId());
     }
 
-    /** Readable by both parties once the request was ever accepted, and by admins (disputes). */
+    /** Readable by both parties once the referrer opened the request (forever after), and by admins (disputes). */
     public List<ChatMessageDto> list(Actor actor, Long requestId, Long afterId) {
         ReferralRequest r = requests.getVisible(requestId, actor);
-        if (actor.type() != ActorType.ADMIN && !wasAccepted(r)) {
-            throw ApiException.conflict("CHAT_NOT_OPEN", "Chat opens when the referrer accepts the request");
+        if (actor.type() != ActorType.ADMIN && r.getStatus() == RequestStatus.REQUESTED) {
+            throw ApiException.conflict("CHAT_NOT_OPEN", "Chat opens when the referrer opens the request");
         }
         List<ChatMessage> list = afterId == null
                 ? messages.findByRequestIdOrderByCreatedAtAscIdAsc(requestId)
                 : messages.findAfter(requestId, afterId);
         return list.stream().map(m -> toDto(m, r, actor.userId())).toList();
     }
-
-    /** payoutMode is locked exactly when a request is accepted, so it doubles as "was accepted". */
-    static boolean wasAccepted(ReferralRequest r) { return r.getPayoutMode() != null; }
 
     private static ChatMessageDto toDto(ChatMessage m, ReferralRequest r, Long viewerId) {
         ActorType role = m.getSenderId().equals(r.getCandidateId()) ? ActorType.CANDIDATE

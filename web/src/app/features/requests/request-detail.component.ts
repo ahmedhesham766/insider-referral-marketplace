@@ -12,7 +12,8 @@ import { ChatPanelComponent } from './chat-panel.component';
 import { PaymentPanelComponent } from './payment-panel.component';
 import { ProofsPanelComponent } from './proofs-panel.component';
 
-const CHAT_WRITABLE: RequestStatus[] = ['ACCEPTED', 'REFERRED', 'INTERVIEW_SCHEDULED', 'PAID'];
+/** Chat opens when the referrer opens the request to review it. */
+const CHAT_WRITABLE: RequestStatus[] = ['UNDER_REVIEW', 'ACCEPTED', 'REFERRED', 'INTERVIEW_SCHEDULED', 'PAID'];
 const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETED'];
 
 @Component({
@@ -142,11 +143,13 @@ const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETE
           </div>
 
           <div class="stack">
-            @if (wasAccepted()) {
-              <app-chat-panel [requestId]="r.id" [canWrite]="chatWritable() && !isAdmin" />
-              <app-proofs-panel [requestId]="r.id" [status]="r.status" [canAdd]="!isAdmin" />
+            @if (r.status === 'REQUESTED') {
+              <section class="card"><p class="muted small">{{ 'chat.opensOnReview' | t }}</p></section>
             } @else {
-              <section class="card"><p class="muted small">{{ 'chat.opensOnAccept' | t }}</p></section>
+              <app-chat-panel [requestId]="r.id" [canWrite]="chatWritable() && !isAdmin" />
+            }
+            @if (wasAccepted()) {
+              <app-proofs-panel [requestId]="r.id" [status]="r.status" [canAdd]="!isAdmin" />
             }
           </div>
         </div>

@@ -73,7 +73,13 @@ class Phases5to7IntegrationTest {
         // ------------------------------------------------ phase 5: chat + proofs
         long req = body(post(cand.token, "/api/v1/requests", Map.of("offerId", offerDirect))).get("id").asLong();
         post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "hi"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHAT_CLOSED"));
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHAT_CLOSED"));   // not opened yet
+        // the referrer opens it to review: both can talk before any decision
+        post(direct.token, "/api/v1/requests/" + req + "/open", Map.of()).andExpect(jsonPath("$.status").value("UNDER_REVIEW"));
+        post(direct.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "You should apply on the company site first"))
+                .andExpect(status().isCreated());
+        post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "Ok, applying now"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.senderRole").value("CANDIDATE"));
         post(direct.token, "/api/v1/requests/" + req + "/accept", Map.of()).andExpect(status().isOk());
 
         post(direct.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "Apply on the site first, then tell me"))
@@ -86,9 +92,10 @@ class Phases5to7IntegrationTest {
         post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("attachmentFileId", attach)).andExpect(status().isCreated());
 
         JsonNode chat = body(get(direct.token, "/api/v1/requests/" + req + "/chat"));
-        assertThat(chat).hasSize(3);
-        assertThat(chat.get(1).get("mine").asBoolean()).isFalse();
-        assertThat(chat.get(1).get("body").asText()).isEqualTo("Done! call me [hidden] or [hidden]");   // stored masked
+        assertThat(chat).hasSize(5);
+        assertThat(chat.get(0).get("body").asText()).isEqualTo("You should apply on the company site first");
+        assertThat(chat.get(3).get("mine").asBoolean()).isFalse();
+        assertThat(chat.get(3).get("body").asText()).isEqualTo("Done! call me [hidden] or [hidden]");   // stored masked
         assertThat(chat.toString()).doesNotContain("omar@x.com").doesNotContain("senderId");
         get(direct.token, "/api/v1/files/" + attach + "/download-url").andExpect(status().isOk());   // other party may open it
         get(platform.token, "/api/v1/files/" + attach + "/download-url").andExpect(status().isForbidden());
