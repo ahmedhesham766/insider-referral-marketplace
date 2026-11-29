@@ -97,7 +97,7 @@ public class OpportunityService {
                 "company", company, "link", "/opportunities/" + o.getId());
         notifications.notifyAll(referrers.findVerifiedColleagues(o.getCompanyId(), referrerId),
                 NotificationType.NEW_OPPORTUNITY_IN_COMPANY, payload);
-        notifications.notifyAll(interests.findMatchingCandidates(o.getRoleCategory(), o.getCompanyId(), o.getSeniority()),
+        notifications.notifyAll(interests.findMatchingCandidates(o.getRoleCategory(), o.getCompanyId(), o.getSeniority(), o.getLocation()),
                 NotificationType.NEW_OPPORTUNITY_MATCH, payload);
         return toDto(o);
     }

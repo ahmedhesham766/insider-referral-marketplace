@@ -59,7 +59,9 @@ public class RatingService {
         x.setFromUser(actor.userId());
         x.setToUser(actor.type() == ActorType.CANDIDATE ? r.getReferrerId() : r.getCandidateId());
         x.setStars((short) body.stars());
-        x.setComment(body.comment() == null || body.comment().isBlank() ? null : body.comment().trim());
+        // Reviews are public: hide contact details the same way as in chat.
+        x.setComment(body.comment() == null || body.comment().isBlank() ? null
+                : com.insider.referral.chat.ContactMasker.mask(body.comment().trim()));
         x.setCreatedAt(Instant.now(clock));
         ratings.save(x);
         return new RatingDto(requestId, x.getStars(), x.getComment(), x.getCreatedAt());

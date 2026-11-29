@@ -1,5 +1,6 @@
 package com.insider.referral.notification;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -7,17 +8,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import com.insider.referral.user.User;
 import com.insider.referral.user.UserRepository;
 
-/** Fans a persisted notification out to WebSocket, email and FCM push after the transaction commits. */
+import jakarta.mail.internet.MimeMessage;
+
+/** Fans a persisted notification out to WebSocket, FCM push and email after the transaction commits. */
 @Component
 public class NotificationDispatcher {
     private static final Logger log = LoggerFactory.getLogger(NotificationDispatcher.class);
@@ -29,11 +33,13 @@ public class NotificationDispatcher {
     private final UserRepository users;
     private final boolean mailEnabled;
     private final String mailFrom;
+    private final String webBaseUrl;
 
     public NotificationDispatcher(SimpMessagingTemplate ws, ObjectProvider<JavaMailSender> mail, PushSender push,
                                   DeviceTokenRepository devices, UserRepository users,
                                   @Value("${app.mail.enabled:false}") boolean mailEnabled,
-                                  @Value("${app.mail.from:no-reply@insider-referral.local}") String mailFrom) {
+                                  @Value("${app.mail.from:no-reply@insider-referral.local}") String mailFrom,
+                                  @Value("${app.web.base-url:http://localhost:4200}") String webBaseUrl) {
         this.ws = ws;
         this.mail = mail;
         this.push = push;
@@ -41,6 +47,7 @@ public class NotificationDispatcher {
         this.users = users;
         this.mailEnabled = mailEnabled;
         this.mailFrom = mailFrom;
+        this.webBaseUrl = webBaseUrl.replaceAll("/+$", "");
     }
 
     @Async
@@ -55,33 +62,43 @@ public class NotificationDispatcher {
             log.warn("WebSocket delivery failed for user {}", e.userId(), ex);
         }
 
+        User user = users.findById(e.userId()).orElse(null);
+        if (user == null) return;
+        String locale = user.getLocale();
+        Object link = e.payload().get("link");
+
+        String title = NotificationTexts.title(e.type(), locale);
+        String body = NotificationTexts.body(e.type(), e.payload(), locale);
         Map<String, String> data = new HashMap<>();
         data.put("type", e.type().name());
-        Object link = e.payload().get("link");
+        data.put("notificationId", String.valueOf(e.notificationId()));
         if (link != null) data.put("link", link.toString());
         devices.findByUserId(e.userId()).forEach(d -> {
             try {
-                push.send(d.getToken(), e.type().name(), data);
+                push.send(d.getToken(), title, body, data);
+            } catch (PushSender.InvalidTokenException ex) {
+                devices.delete(d); // app uninstalled or token rotated
             } catch (RuntimeException ex) {
                 log.warn("Push failed for device {}", d.getId(), ex);
             }
         });
 
+        // Chat messages are too chatty for email; the in-app badge and push cover them.
         if (mailEnabled && e.type() != NotificationType.NEW_CHAT_MESSAGE) {
             JavaMailSender sender = mail.getIfAvailable();
             if (sender == null) return;
-            users.findById(e.userId()).ifPresent(u -> {
-                try {
-                    SimpleMailMessage m = new SimpleMailMessage();
-                    m.setFrom(mailFrom);
-                    m.setTo(u.getEmail());
-                    m.setSubject(EmailTemplates.subject(e.type(), u.getLocale()));
-                    m.setText(EmailTemplates.body(e.type(), e.payload(), u.getLocale()));
-                    sender.send(m);
-                } catch (RuntimeException ex) {
-                    log.warn("Email failed for user {}", e.userId(), ex);
-                }
-            });
+            String url = link == null ? null : webBaseUrl + link;
+            try {
+                MimeMessage m = sender.createMimeMessage();
+                MimeMessageHelper h = new MimeMessageHelper(m, true, StandardCharsets.UTF_8.name());
+                h.setFrom(mailFrom);
+                h.setTo(user.getEmail());
+                h.setSubject(EmailTemplates.subject(e.type(), locale));
+                h.setText(EmailTemplates.text(e.type(), e.payload(), locale, url), EmailTemplates.html(e.type(), e.payload(), locale, url));
+                sender.send(m);
+            } catch (Exception ex) {
+                log.warn("Email failed for user {}", e.userId(), ex);
+            }
         }
     }
 }

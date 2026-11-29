@@ -52,6 +52,10 @@
     <dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-jackson</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
 
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>s3</artifactId></dependency>
+    <!-- TCP client for the optional external STOMP broker relay (RabbitMQ) when running several instances -->
+    <dependency><groupId>io.projectreactor.netty</groupId><artifactId>reactor-netty</artifactId></dependency>
+    <!-- OAuth2 tokens for Firebase Cloud Messaging HTTP v1 (no Firebase Admin SDK needed) -->
+    <dependency><groupId>com.google.auth</groupId><artifactId>google-auth-library-oauth2-http</artifactId><version>1.30.0</version></dependency>
 
     <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><optional>true</optional></dependency>
 

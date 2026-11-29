@@ -66,6 +66,7 @@ public class PointsService {
         p.setPointsBalance(Math.min(settings.getInt(SettingKey.DAILY_POINTS), p.getPointsBalance() + amount));
     }
 
+    /** Idempotent (sets, not adds), so a second instance running it would be harmless; still locked to run once. */
     @Scheduled(cron = "0 0 0 * * *", zone = "Africa/Cairo")
     @Transactional
     public void dailyReset() {

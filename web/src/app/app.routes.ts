@@ -11,6 +11,9 @@ export const routes: Routes = [
   { path: 'opportunities/:id', loadComponent: () => import('./features/opportunities/opportunity-detail.component').then(m => m.OpportunityDetailComponent) },
 
   { path: 'requests/:id', canActivate: [authGuard], loadComponent: () => import('./features/requests/request-detail.component').then(m => m.RequestDetailComponent) },
+  // deep links used by emails / push notifications land on the same page
+  { path: 'requests/:id/chat', redirectTo: 'requests/:id' },
+  { path: 'requests/:id/payment', redirectTo: 'requests/:id' },
   { path: 'notifications', canActivate: [authGuard], loadComponent: () => import('./features/common/notifications.component').then(m => m.NotificationsComponent) },
 
   {
@@ -38,6 +41,7 @@ export const routes: Routes = [
       { path: 'reports', loadComponent: () => import('./features/admin/admin-reports.component').then(m => m.AdminReportsComponent) },
       { path: 'reports/:id', loadComponent: () => import('./features/admin/admin-report-case.component').then(m => m.AdminReportCaseComponent) },
       { path: 'users', loadComponent: () => import('./features/admin/admin-users.component').then(m => m.AdminUsersComponent) },
+      { path: 'blacklist', loadComponent: () => import('./features/admin/admin-users.component').then(m => m.AdminBlacklistComponent) },
       { path: 'users/:id', loadComponent: () => import('./features/admin/admin-users.component').then(m => m.AdminUserComponent) },
     ],
   },

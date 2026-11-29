@@ -1,0 +1,84 @@
+package com.insider.referral.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.insider.referral.file.StorageService;
+import com.insider.referral.user.SmsSender;
+
+import jakarta.servlet.http.Cookie;
+
+/** Refresh token as HttpOnly cookie for browsers, in the body for mobile; DB-backed rate limiting. */
+@SpringBootTest(properties = {"app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
+@AutoConfigureMockMvc
+@Import(TestDatabase.class)
+class AuthHardeningIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @MockBean StorageService storage;
+    @MockBean SmsSender sms;
+
+    private MockHttpServletResponse register(String email, String phone, String linkedin, boolean mobile) throws Exception {
+        var req = post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("email", email, "password", "password123", "role", "CANDIDATE",
+                        "fullName", "X", "phone", phone, "linkedinUrl", linkedin)));
+        if (mobile) req.header("X-Client", "mobile");
+        return mvc.perform(req).andExpect(status().isCreated()).andReturn().getResponse();
+    }
+
+    @Test
+    void browserGetsHttpOnlyCookieAndNoTokenInBody() throws Exception {
+        MockHttpServletResponse res = register("web@hard.test", "01088880001", "linkedin.com/in/hard-web", false);
+        assertThat(json.readTree(res.getContentAsString()).has("refreshToken")).isFalse();
+        String setCookie = res.getHeader("Set-Cookie");
+        assertThat(setCookie).contains("ir_refresh=").contains("HttpOnly").contains("SameSite=Strict").contains("Path=/api/v1/auth");
+        String token = setCookie.substring("ir_refresh=".length(), setCookie.indexOf(';'));
+
+        // refresh with the cookie only; the token rotates
+        MockHttpServletResponse refreshed = mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("ir_refresh", token)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").isNotEmpty()).andReturn().getResponse();
+        assertThat(refreshed.getHeader("Set-Cookie")).doesNotContain(token);
+
+        // reusing the rotated cookie is treated as theft
+        mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("ir_refresh", token))).andExpect(status().isUnauthorized());
+        // no cookie, no body -> 401, not 500
+        mvc.perform(post("/api/v1/auth/refresh")).andExpect(status().isUnauthorized());
+        // logout without an access token clears the cookie
+        assertThat(mvc.perform(post("/api/v1/auth/logout")).andExpect(status().isNoContent()).andReturn().getResponse()
+                .getHeader("Set-Cookie")).contains("Max-Age=0");
+    }
+
+    @Test
+    void mobileGetsRefreshTokenInBody() throws Exception {
+        MockHttpServletResponse res = register("app@hard.test", "01088880002", "linkedin.com/in/hard-app", true);
+        String token = json.readTree(res.getContentAsString()).get("refreshToken").asText();
+        mvc.perform(post("/api/v1/auth/refresh").header("X-Client", "mobile").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(Map.of("refreshToken", token))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.refreshToken").isNotEmpty());
+    }
+
+    @Test
+    void failedLoginsAreCountedEvenThoughTheLoginRollsBack() throws Exception {
+        register("brute@hard.test", "01088880003", "linkedin.com/in/hard-brute", false);
+        byte[] wrong = json.writeValueAsBytes(Map.of("email", "brute@hard.test", "password", "wrong-password"));
+        for (int i = 0; i < 10; i++) {
+            mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrong)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrong))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    }
+}

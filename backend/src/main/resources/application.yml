@@ -49,6 +49,32 @@ app:
   mail:
     enabled: ${MAIL_ENABLED:false}
     from: ${MAIL_FROM:no-reply@insider-referral.local}
+  web:
+    base-url: ${WEB_BASE_URL:http://localhost:4200}   # used for links in emails
+  cookie:
+    secure: ${COOKIE_SECURE:false}                   # true in production (HTTPS)
+  rate-limit:
+    store: ${RATE_LIMIT_STORE:db}                    # db (shared across instances) | memory
+  ws:
+    relay:
+      host: ${WS_RELAY_HOST:}                        # set to a RabbitMQ (STOMP) host when running several instances
+      port: ${WS_RELAY_PORT:61613}
+      login: ${WS_RELAY_LOGIN:guest}
+      passcode: ${WS_RELAY_PASSCODE:guest}
+  sms:
+    provider: ${SMS_PROVIDER:log}                    # log | twilio | http
+    sender-name: ${SMS_SENDER_NAME:InsiderRef}
+    twilio:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      from: ${TWILIO_FROM:}
+    http:
+      url: ${SMS_HTTP_URL:}
+      token: ${SMS_HTTP_TOKEN:}
+  push:
+    provider: ${PUSH_PROVIDER:log}                   # log | fcm
+    fcm:
+      credentials-file: ${FCM_CREDENTIALS_FILE:}
 
 management:
   endpoints:

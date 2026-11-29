@@ -1,13 +1,18 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, finalize, map, shareReplay, tap } from 'rxjs';
+import { Observable, finalize, firstValueFrom, map, shareReplay, tap } from 'rxjs';
 import { Api } from './api.service';
 import { Me, RegisterRequest, Role, TokenResponse } from './api.models';
 
-const ACCESS = 'ir.access';
-const REFRESH = 'ir.refresh';
+/** Only the (non-secret) profile is kept in storage, so the UI knows who is signed in after a reload. */
 const USER = 'ir.user';
 
+/**
+ * Session handling for the browser:
+ * - the access token (15 min) lives only in memory;
+ * - the refresh token is an HttpOnly cookie set by the server — JavaScript never sees it;
+ * - after a reload the first API call gets a 401, the interceptor calls /auth/refresh (cookie) and retries.
+ */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private api = inject(Api);
@@ -17,9 +22,10 @@ export class AuthService {
   readonly loggedIn = computed(() => this.user() !== null);
   readonly role = computed<Role | null>(() => this.user()?.role ?? null);
 
+  private token: string | null = null;
   private refreshing$: Observable<string> | null = null;
 
-  get accessToken(): string | null { return localStorage.getItem(ACCESS); }
+  get accessToken(): string | null { return this.token; }
 
   login(email: string, password: string) { return this.api.login(email, password).pipe(tap(t => this.store(t))); }
   register(body: RegisterRequest) { return this.api.register(body).pipe(tap(t => this.store(t))); }
@@ -29,11 +35,9 @@ export class AuthService {
     localStorage.setItem(USER, JSON.stringify(me));
   }
 
-  /** Single in-flight refresh shared by all requests that hit a 401. */
+  /** Single in-flight refresh shared by every request that hit a 401. */
   refresh(): Observable<string> {
-    const token = localStorage.getItem(REFRESH);
-    if (!token) throw new Error('no refresh token');
-    this.refreshing$ ??= this.api.refresh(token).pipe(
+    this.refreshing$ ??= this.api.refresh().pipe(
       tap(t => this.store(t)),
       map(t => t.accessToken),
       finalize(() => (this.refreshing$ = null)),
@@ -42,11 +46,33 @@ export class AuthService {
     return this.refreshing$;
   }
 
+  /** A usable access token, refreshing through the cookie if we don't hold one (e.g. right after a reload). */
+  async ensureToken(): Promise<string | null> {
+    if (this.token) return this.token;
+    if (!this.loggedIn()) return null;
+    try {
+      return await firstValueFrom(this.refresh());
+    } catch {
+      return null;
+    }
+  }
+
+  /** Always fetches a new access token (used when reconnecting long-lived connections). */
+  async freshToken(): Promise<string | null> {
+    if (!this.loggedIn()) return null;
+    try {
+      return await firstValueFrom(this.refresh());
+    } catch {
+      return null;
+    }
+  }
+
   logout(callServer = true) {
-    if (callServer && this.accessToken) this.api.logout().subscribe({ error: () => {} });
-    localStorage.removeItem(ACCESS);
-    localStorage.removeItem(REFRESH);
+    if (callServer) this.api.logout().subscribe({ error: () => {} });
+    this.token = null;
     localStorage.removeItem(USER);
+    localStorage.removeItem('ir.access');   // left over from older versions
+    localStorage.removeItem('ir.refresh');
     this.user.set(null);
     this.router.navigateByUrl('/login');
   }
@@ -60,8 +86,7 @@ export class AuthService {
   }
 
   private store(t: TokenResponse) {
-    localStorage.setItem(ACCESS, t.accessToken);
-    localStorage.setItem(REFRESH, t.refreshToken);
+    this.token = t.accessToken;
     this.setUser(t.user);
   }
 }
@@ -74,3 +99,4 @@ function readUser(): Me | null {
     return null;
   }
 }
+

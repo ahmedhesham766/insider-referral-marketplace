@@ -62,6 +62,11 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
                 @if (c.referrer.linkedinUrl) { <a [href]="c.referrer.linkedinUrl" target="_blank" rel="noopener">LinkedIn ↗</a> }
               </div>
               <app-track [stats]="c.referrer.stats" />
+              @for (rv of (c.referrer.recentReviews ?? []).slice(0, 2); track $index) {
+                <blockquote class="small user-text" style="margin:0;padding-inline-start:.6rem;border-inline-start:3px solid var(--line)">
+                  <span style="color:#f5a623">{{ '★'.repeat(rv.stars) }}</span> “{{ rv.comment }}”
+                </blockquote>
+              }
               @if (c.referrer.stats.avgResponseMinutes != null) {
                 <span class="muted small">{{ 'opp.responseTime' | t: { t: duration(c.referrer.stats.avgResponseMinutes) } }}</span>
               }

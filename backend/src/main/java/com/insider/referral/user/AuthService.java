@@ -139,6 +139,11 @@ public class AuthService {
     }
 
     @Transactional
+    public void logoutByRefreshToken(String refreshToken) {
+        refreshTokens.findByTokenHash(Hashing.sha256(refreshToken)).ifPresent(t -> refreshTokens.revokeAllForUser(t.getUserId()));
+    }
+
+    @Transactional
     public void sendPhoneOtp(Long userId) {
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
         if (u.isPhoneVerified()) throw ApiException.badRequest("PHONE_ALREADY_VERIFIED", "Phone already verified");

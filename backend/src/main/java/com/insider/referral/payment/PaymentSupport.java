@@ -18,8 +18,11 @@ public class PaymentSupport implements CommissionGate {
     private final CommissionDueRepository commissions;
     private final PaymentService payments;
     private final Clock clock;
+    private final com.insider.referral.common.JobLock lock;
 
-    public PaymentSupport(CommissionDueRepository commissions, @org.springframework.context.annotation.Lazy PaymentService payments, Clock clock) {
+    public PaymentSupport(CommissionDueRepository commissions, @org.springframework.context.annotation.Lazy PaymentService payments, Clock clock,
+                          com.insider.referral.common.JobLock lock) {
+        this.lock = lock;
         this.commissions = commissions;
         this.payments = payments;
         this.clock = clock;
@@ -33,7 +36,7 @@ public class PaymentSupport implements CommissionGate {
 
     @Scheduled(cron = "0 0 10 * * *", zone = "Africa/Cairo")
     public void dailyPaymentJobs() {
-        log.info("Payment reminders sent: {}, overdue commissions notified: {}",
-                payments.sendScheduledReminders(), payments.notifyOverdueCommissions());
+        lock.runExclusive("payment-reminders", () -> log.info("Payment reminders sent: {}, overdue commissions notified: {}",
+                payments.sendScheduledReminders(), payments.notifyOverdueCommissions()));
     }
 }

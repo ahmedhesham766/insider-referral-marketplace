@@ -5,7 +5,7 @@ import {
   FileInfo, FilePurpose, HistoryEntry, Interest, Me, MyOffer, OfferCard, Opportunity, Page, PayoutPreview,
   PointsBalance, ReferrerProfile, RegisterRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
   Verification, ChatMessage, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
-  Report, ReportReason, ReportStatus, ReportAction, ReportCase, Rating, AdminUser, AdminStats, Role,
+  Report, ReportReason, ReportStatus, ReportAction, ReportCase, Rating, AdminUser, AdminStats, Role, BlacklistEntry,
 } from './api.models';
 
 const B = '/api/v1';
@@ -28,7 +28,8 @@ export class Api {
   // auth
   register(body: RegisterRequest) { return this.http.post<TokenResponse>(`${B}/auth/register`, body); }
   login(email: string, password: string) { return this.http.post<TokenResponse>(`${B}/auth/login`, { email, password }); }
-  refresh(refreshToken: string) { return this.http.post<TokenResponse>(`${B}/auth/refresh`, { refreshToken }); }
+  /** The refresh token travels as an HttpOnly cookie; nothing to send in the body. */
+  refresh() { return this.http.post<TokenResponse>(`${B}/auth/refresh`, {}); }
   logout() { return this.http.post<void>(`${B}/auth/logout`, {}); }
   sendPhoneOtp() { return this.http.post<void>(`${B}/auth/phone/otp`, {}); }
   verifyPhone(code: string) { return this.http.post<Me>(`${B}/auth/phone/verify`, { code }); }
@@ -152,6 +153,7 @@ export class Api {
   adminUser(id: number) { return this.http.get<AdminUser>(`${B}/admin/users/${id}`); }
   adminBlock(id: number, reason: string) { return this.http.post<AdminUser>(`${B}/admin/users/${id}/block`, { reason }); }
   adminUnblock(id: number) { return this.http.post<AdminUser>(`${B}/admin/users/${id}/unblock`, {}); }
+  adminBlacklist() { return this.http.get<BlacklistEntry[]>(`${B}/admin/blacklist`); }
   adminStats() { return this.http.get<AdminStats>(`${B}/admin/stats`); }
   updateSettings(values: Record<string, string>) { return this.http.put<Record<string, string>>(`${B}/admin/settings`, values); }
 }

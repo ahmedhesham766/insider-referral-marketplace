@@ -17,6 +17,7 @@ import { Toast } from '../../shared/shared';
     .log { max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; padding: .25rem; }
     .msg { max-width: 80%; padding: .5rem .75rem; border-radius: 12px; background: #eef0f3; align-self: flex-start; }
     .msg.mine { background: var(--brand-soft); align-self: flex-end; }
+    .msg.platform { background: #fff4e0; align-self: center; max-width: 90%; border: 1px solid #f3d9a4; }
     .meta { font-size: .72rem; color: var(--muted); margin-top: .15rem; }
     .composer { display: flex; gap: .5rem; align-items: flex-end; }
     .composer textarea { flex: 1; min-height: 44px; }
@@ -30,12 +31,12 @@ import { Toast } from '../../shared/shared';
       <div class="log" #log>
         @if (messages().length === 0) { <p class="muted small">{{ 'chat.empty' | t }}</p> }
         @for (m of messages(); track m.id) {
-          <div class="msg" [class.mine]="m.mine">
+          <div class="msg" [class.mine]="m.mine" [class.platform]="m.senderRole === 'ADMIN' && !m.mine">
             @if (m.body) { <div class="user-text" style="white-space:pre-line">{{ m.body }}</div> }
             @if (m.attachmentFileId) {
               <button class="link small" (click)="open(m.attachmentFileId)">📎 {{ 'chat.attachment' | t }}</button>
             }
-            <div class="meta">{{ (m.mine ? 'chat.you' : 'actor.' + m.senderRole) | t }} · {{ i18n.date(m.createdAt) }}</div>
+            <div class="meta">{{ (m.mine ? 'chat.you' : m.senderRole === 'ADMIN' ? 'chat.platform' : 'actor.' + m.senderRole) | t }} · {{ i18n.date(m.createdAt) }}</div>
           </div>
         }
       </div>

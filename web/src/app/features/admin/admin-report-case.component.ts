@@ -77,14 +77,19 @@ import { StatusBadgeComponent, Toast } from '../../shared/shared';
           <div class="stack">
             <section class="card stack">
               <h3>{{ 'chat.title' | t }}</h3>
+              <p class="muted small">{{ 'admin.messageHint' | t }}</p>
               @if (k.chat.length === 0) { <p class="muted small">{{ 'chat.empty' | t }}</p> }
               @for (m of k.chat; track m.id) {
-                <div class="msg" [class.ref]="m.senderRole === 'REFERRER'">
+                <div class="msg" [class.ref]="m.senderRole === 'REFERRER'" [style.background]="m.senderRole === 'ADMIN' ? '#fff4e0' : null">
                   <div class="small muted">{{ 'actor.' + m.senderRole | t }} · {{ i18n.date(m.createdAt) }}</div>
                   @if (m.body) { <div class="user-text">{{ m.body }}</div> }
                   @if (m.attachmentFileId) { <button class="link small" (click)="open(m.attachmentFileId)">📎 {{ 'chat.attachment' | t }}</button> }
                 </div>
               }
+              <div class="row">
+                <textarea [(ngModel)]="adminMessage" name="am" maxlength="4000" style="flex:1" [placeholder]="'admin.messagePlaceholder' | t"></textarea>
+                <button (click)="sendMessage(k.request.id)" [disabled]="!adminMessage.trim()">{{ 'chat.send' | t }}</button>
+              </div>
             </section>
 
             @if (k.report.status === 'OPEN') {
@@ -116,6 +121,14 @@ export class AdminReportCaseComponent implements OnInit {
   busy = signal(false);
   action: ReportAction | '' = '';
   resolution = '';
+  adminMessage = '';
+
+  sendMessage(requestId: number) {
+    this.api.sendChat(requestId, this.adminMessage.trim()).subscribe({
+      next: m => { this.adminMessage = ''; this.c.update(x => x ? { ...x, chat: [...x.chat, m] } : x); },
+      error: e => this.toast.err(this.i18n.error(e)),
+    });
+  }
 
   /** Interview-specific actions only make sense while the request sits at the interview step. */
   actions = computed<ReportAction[]>(() => {

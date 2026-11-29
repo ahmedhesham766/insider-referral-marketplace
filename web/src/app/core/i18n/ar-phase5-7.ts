@@ -179,4 +179,9 @@ export const AR_5_7: Record<string, string> = {
   'err.DESCRIPTION_REQUIRED': 'احكي إيه اللي حصل.',
   'err.NOT_RATEABLE': 'تقدر تقيّم بعد ما الطلب يخلص.',
   'err.ALREADY_RATED': 'قيّمت الطلب ده قبل كده.',
+  'chat.platform': "فريق المنصة",
+  'admin.messageHint': "الرسايل اللي بتبعتها هنا بتظهر للطرفين على إنها من المنصة.",
+  'admin.messagePlaceholder': "رسالة للطرفين…",
+  'admin.blacklistTitle': "القائمة السودا",
+  'admin.blacklistText': "الأرقام وبروفايلات LinkedIn دي مينفعش تسجل تاني. إلغاء إيقاف المستخدم بيشيلها.",
 };

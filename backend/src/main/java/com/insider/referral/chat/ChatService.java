@@ -70,11 +70,11 @@ public class ChatService {
 
     @Transactional
     public ChatMessageDto send(Actor actor, Long requestId, SendMessage body) {
-        if (actor.type() != ActorType.CANDIDATE && actor.type() != ActorType.REFERRER) {
-            throw ApiException.forbidden("Only the two parties can write in this chat");
-        }
+        if (actor.type() == ActorType.SYSTEM) throw ApiException.forbidden("Not allowed");
+        boolean admin = actor.type() == ActorType.ADMIN;
         ReferralRequest r = requests.getVisible(requestId, actor);
-        if (!WRITABLE.contains(r.getStatus())) {
+        // Admins can always write (spec 7: "contact both parties via an admin message"), even after the request ended.
+        if (!admin && !WRITABLE.contains(r.getStatus())) {
             throw ApiException.conflict("CHAT_CLOSED", "Chat is open from acceptance until the request ends");
         }
         String text = body.body() == null ? null : body.body().strip();
@@ -93,15 +93,22 @@ public class ChatService {
         ChatMessage m = new ChatMessage();
         m.setRequestId(requestId);
         m.setSenderId(actor.userId());
-        m.setBody(text == null || text.isEmpty() ? null : ContactMasker.mask(text));
+        // Admin text is not masked: the platform may legitimately share its own contact details.
+        m.setBody(text == null || text.isEmpty() ? null : admin ? text : ContactMasker.mask(text));
         m.setAttachmentFileId(body.attachmentFileId());
         m.setCreatedAt(Instant.now(clock));
         messages.save(m);
 
-        Long recipient = actor.type() == ActorType.CANDIDATE ? r.getReferrerId() : r.getCandidateId();
-        notifications.notify(recipient, NotificationType.NEW_CHAT_MESSAGE,
-                Map.of("requestId", requestId, "link", "/requests/" + requestId + "/chat"));
-        events.publishEvent(new ChatMessageSent(recipient, toDto(m, r, recipient)));
+        List<Long> recipients = switch (actor.type()) {
+            case CANDIDATE -> List.of(r.getReferrerId());
+            case REFERRER -> List.of(r.getCandidateId());
+            default -> List.of(r.getCandidateId(), r.getReferrerId());
+        };
+        for (Long recipient : recipients) {
+            notifications.notify(recipient, NotificationType.NEW_CHAT_MESSAGE,
+                    Map.of("requestId", requestId, "fromPlatform", admin, "link", "/requests/" + requestId + "/chat"));
+            events.publishEvent(new ChatMessageSent(recipient, toDto(m, r, recipient)));
+        }
         return toDto(m, r, actor.userId());
     }
 
@@ -121,7 +128,8 @@ public class ChatService {
     static boolean wasAccepted(ReferralRequest r) { return r.getPayoutMode() != null; }
 
     private static ChatMessageDto toDto(ChatMessage m, ReferralRequest r, Long viewerId) {
-        ActorType role = m.getSenderId().equals(r.getCandidateId()) ? ActorType.CANDIDATE : ActorType.REFERRER;
+        ActorType role = m.getSenderId().equals(r.getCandidateId()) ? ActorType.CANDIDATE
+                : m.getSenderId().equals(r.getReferrerId()) ? ActorType.REFERRER : ActorType.ADMIN;
         return new ChatMessageDto(m.getId(), m.getRequestId(), role, m.getSenderId().equals(viewerId), m.getBody(),
                 m.getAttachmentFileId(), m.getCreatedAt());
     }

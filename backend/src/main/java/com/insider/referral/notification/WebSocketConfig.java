@@ -31,9 +31,22 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final JwtService jwt;
     private final List<String> origins;
 
-    public WebSocketConfig(JwtService jwt, @Value("${app.cors.origins:http://localhost:4200}") List<String> origins) {
+    private final String relayHost;
+    private final int relayPort;
+    private final String relayLogin;
+    private final String relayPasscode;
+
+    public WebSocketConfig(JwtService jwt, @Value("${app.cors.origins:http://localhost:4200}") List<String> origins,
+                           @Value("${app.ws.relay.host:}") String relayHost,
+                           @Value("${app.ws.relay.port:61613}") int relayPort,
+                           @Value("${app.ws.relay.login:guest}") String relayLogin,
+                           @Value("${app.ws.relay.passcode:guest}") String relayPasscode) {
         this.jwt = jwt;
         this.origins = origins;
+        this.relayHost = relayHost;
+        this.relayPort = relayPort;
+        this.relayLogin = relayLogin;
+        this.relayPasscode = relayPasscode;
     }
 
     @Override
@@ -41,9 +54,20 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.addEndpoint("/ws").setAllowedOrigins(origins.toArray(String[]::new));
     }
 
+    /**
+     * One instance: in-memory broker. Several instances: set app.ws.relay.host to a STOMP broker
+     * (RabbitMQ with the STOMP plugin) so a message reaches users connected to any instance.
+     */
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/queue", "/topic");
+        if (relayHost.isBlank()) {
+            registry.enableSimpleBroker("/queue", "/topic");
+        } else {
+            registry.enableStompBrokerRelay("/queue", "/topic")
+                    .setRelayHost(relayHost).setRelayPort(relayPort)
+                    .setClientLogin(relayLogin).setClientPasscode(relayPasscode)
+                    .setSystemLogin(relayLogin).setSystemPasscode(relayPasscode);
+        }
         registry.setApplicationDestinationPrefixes("/app");
         registry.setUserDestinationPrefix("/user");
     }

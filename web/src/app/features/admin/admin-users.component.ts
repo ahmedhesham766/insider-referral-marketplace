@@ -2,7 +2,7 @@ import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { AdminUser, Page, Role } from '../../core/api.models';
+import { AdminUser, BlacklistEntry, Page, Role } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Toast, TrackRecordComponent } from '../../shared/shared';
 
@@ -12,7 +12,7 @@ import { Toast, TrackRecordComponent } from '../../shared/shared';
   imports: [FormsModule, RouterLink, TranslatePipe],
   template: `
     <main class="container stack">
-      <h1>{{ 'admin.usersTitle' | t }}</h1>
+      <div class="row spread"><h1>{{ 'admin.usersTitle' | t }}</h1><a routerLink="/admin/blacklist">{{ 'admin.blacklistTitle' | t }} →</a></div>
       <form class="card row" (ngSubmit)="search(0)">
         <input name="q" [(ngModel)]="q" [placeholder]="'admin.searchUsers' | t" style="flex:1;min-width:200px" dir="auto">
         <select name="role" [(ngModel)]="role">
@@ -129,4 +129,35 @@ export class AdminUserComponent implements OnInit {
       error: e => this.toast.err(this.i18n.error(e)),
     });
   }
+}
+
+/** Phones and LinkedIn profiles that can't register again (spec 7). Unblocking a user removes their entries. */
+@Component({
+  selector: 'app-admin-blacklist',
+  standalone: true,
+  imports: [RouterLink, TranslatePipe],
+  template: `
+    <main class="container stack">
+      <a routerLink="/admin/users" class="small">← {{ 'common.back' | t }}</a>
+      <h1>{{ 'admin.blacklistTitle' | t }}</h1>
+      <p class="muted small">{{ 'admin.blacklistText' | t }}</p>
+      @if (items().length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+      <div class="card" style="overflow-x:auto"><table><tbody>
+        @for (b of items(); track b.id) {
+          <tr>
+            <td dir="ltr" class="small">{{ b.phone }}</td>
+            <td dir="ltr" class="small">{{ b.linkedinUrl }}</td>
+            <td class="small user-text">{{ b.reason }}</td>
+            <td class="small muted">{{ i18n.date(b.createdAt) }}</td>
+            <td>@if (b.userId) { <a [routerLink]="['/admin/users', b.userId]">{{ 'common.view' | t }}</a> }</td>
+          </tr>
+        }
+      </tbody></table></div>
+    </main>`,
+})
+export class AdminBlacklistComponent implements OnInit {
+  private api = inject(Api);
+  i18n = inject(I18n);
+  items = signal<BlacklistEntry[]>([]);
+  ngOnInit() { this.api.adminBlacklist().subscribe(l => this.items.set(l)); }
 }

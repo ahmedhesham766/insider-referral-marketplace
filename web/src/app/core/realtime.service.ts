@@ -45,8 +45,9 @@ export class Realtime {
     this.everConnected = false;
   }
 
-  private open() {
-    const token = this.auth.accessToken;
+  private async open() {
+    // first connect reuses the current token; reconnects get a fresh one (the old one may have expired)
+    const token = this.everConnected || this.retry > 0 ? await this.auth.freshToken() : await this.auth.ensureToken();
     if (!token || !this.wanted) return;
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const ws = new WebSocket(`${proto}://${location.host}/ws`);

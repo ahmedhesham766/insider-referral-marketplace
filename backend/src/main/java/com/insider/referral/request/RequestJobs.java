@@ -11,10 +11,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.insider.referral.common.JobLock;
 import com.insider.referral.notification.NotificationService;
 import com.insider.referral.notification.NotificationType;
 
-/** Scheduled lifecycle jobs (spec 1, 6.2, 10). Each request is handled in its own transaction. */
+/**
+ * Scheduled lifecycle jobs (spec 1, 6.2, 10). Each request is handled in its own transaction,
+ * and each job runs on a single backend instance at a time ({@link JobLock}).
+ */
 @Component
 public class RequestJobs {
     private static final Logger log = LoggerFactory.getLogger(RequestJobs.class);
@@ -22,47 +26,56 @@ public class RequestJobs {
     private final ReferralRequestRepository requests;
     private final ReferralRequestService service;
     private final NotificationService notifications;
+    private final JobLock lock;
     private final Clock clock;
 
     public RequestJobs(ReferralRequestRepository requests, ReferralRequestService service,
-                       NotificationService notifications, Clock clock) {
+                       NotificationService notifications, JobLock lock, Clock clock) {
         this.requests = requests;
         this.service = service;
         this.notifications = notifications;
+        this.lock = lock;
         this.clock = clock;
     }
 
     @Scheduled(fixedDelayString = "${app.jobs.expiry-delay:PT5M}")
     public void expireStale() {
-        for (Long id : requests.findExpiredIds(RequestStatus.PRE_REFERRAL, Instant.now(clock))) {
-            try {
-                service.expire(id);
-            } catch (RuntimeException e) {
-                log.warn("Expiring request {} failed", id, e);
+        lock.runExclusive("expire-requests", () -> {
+            for (Long id : requests.findExpiredIds(RequestStatus.PRE_REFERRAL, Instant.now(clock))) {
+                try {
+                    service.expire(id);
+                } catch (RuntimeException e) {
+                    log.warn("Expiring request {} failed", id, e);
+                }
             }
-        }
+        });
     }
 
     /** "Request about to expire" to the referrer, 24h before (runs hourly, 1h window => sent once). */
     @Scheduled(cron = "0 0 * * * *")
     public void warnExpiringSoon() {
-        Instant now = Instant.now(clock);
-        Instant from = now.plus(Duration.ofHours(23));
-        Instant to = now.plus(Duration.ofHours(24));
-        for (ReferralRequest r : requests.findExpiringBetween(EnumSet.of(RequestStatus.REQUESTED, RequestStatus.UNDER_REVIEW, RequestStatus.ACCEPTED), from, to)) {
-            notifications.notify(r.getReferrerId(), NotificationType.REQUEST_EXPIRING_SOON,
-                    Map.of("requestId", r.getId(), "expiresAt", r.getExpiresAt().toString(), "link", "/requests/" + r.getId()));
-        }
+        lock.runExclusive("warn-expiring", () -> {
+            Instant now = Instant.now(clock);
+            Instant from = now.plus(Duration.ofHours(23));
+            Instant to = now.plus(Duration.ofHours(24));
+            for (ReferralRequest r : requests.findExpiringBetween(
+                    EnumSet.of(RequestStatus.REQUESTED, RequestStatus.UNDER_REVIEW, RequestStatus.ACCEPTED), from, to)) {
+                notifications.notify(r.getReferrerId(), NotificationType.REQUEST_EXPIRING_SOON,
+                        Map.of("requestId", r.getId(), "expiresAt", r.getExpiresAt().toString(), "link", "/requests/" + r.getId()));
+            }
+        });
     }
 
     @Scheduled(fixedDelayString = "${app.jobs.interview-confirm-delay:PT15M}")
     public void autoConfirmInterviews() {
-        for (Long id : requests.findInterviewConfirmOverdueIds(Instant.now(clock))) {
-            try {
-                service.autoConfirmInterview(id);
-            } catch (RuntimeException e) {
-                log.warn("Auto-confirming interview for request {} failed", id, e);
+        lock.runExclusive("auto-confirm-interviews", () -> {
+            for (Long id : requests.findInterviewConfirmOverdueIds(Instant.now(clock))) {
+                try {
+                    service.autoConfirmInterview(id);
+                } catch (RuntimeException e) {
+                    log.warn("Auto-confirming interview for request {} failed", id, e);
+                }
             }
-        }
+        });
     }
 }

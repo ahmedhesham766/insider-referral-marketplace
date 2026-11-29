@@ -179,4 +179,9 @@ export const EN_5_7: Record<string, string> = {
   'err.DESCRIPTION_REQUIRED': 'Describe what happened.',
   'err.NOT_RATEABLE': 'You can rate once the request is finished.',
   'err.ALREADY_RATED': 'You already rated this request.',
+  'chat.platform': "Platform team",
+  'admin.messageHint': "Messages you send here are visible to both parties and marked as from the platform.",
+  'admin.messagePlaceholder': "Message both parties…",
+  'admin.blacklistTitle': "Blacklist",
+  'admin.blacklistText': "These phone numbers and LinkedIn profiles can't register again. Unblocking the user removes their entries.",
 };

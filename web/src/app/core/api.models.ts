@@ -37,6 +37,7 @@ export interface ReferrerStats {
 export interface PublicReferrer {
   displayName: string; anonymous: boolean; companyName?: string; roleTitle?: string; photoFileId?: number;
   linkedinUrl?: string; verifiedProfile: boolean; verifiedEmployee: boolean; stats: ReferrerStats;
+  recentReviews?: { stars: number; comment: string; createdAt: string }[];
 }
 export interface ReferrerProfile {
   userId: number; fullName: string; photoFileId?: number; companyId?: number; companyName?: string; roleTitle?: string;
@@ -136,3 +137,5 @@ export interface AdminStats {
   users: Record<string, Record<string, number>>; opportunities: Record<string, number>; requests: Record<string, number>;
   gmv: number; revenueCollected: number; commissionOutstanding: number; openReports: number; pendingVerifications: number;
 }
+
+export interface BlacklistEntry { id: number; phone?: string; linkedinUrl?: string; reason?: string; userId?: number; createdAt: string; }

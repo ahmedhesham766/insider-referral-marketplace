@@ -160,6 +160,15 @@ class Phases5to7IntegrationTest {
         boolean rated = false;
         for (JsonNode c : cards) if (c.get("referrer").get("stats").path("averageRating").asDouble() == 5.0) rated = true;
         assertThat(rated).isTrue();
+        assertThat(cards.toString()).contains("Honest review, fast");                      // public review on the card
+
+        // Admin message into the request chat: visible to both parties as the platform, even after completion.
+        post(admin, "/api/v1/requests/" + req + "/chat", Map.of("body", "Platform here: all good, closing the case."))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.senderRole").value("ADMIN"));
+        JsonNode candChat = body(get(cand.token, "/api/v1/requests/" + req + "/chat"));
+        assertThat(candChat.get(candChat.size() - 1).get("senderRole").asText()).isEqualTo("ADMIN");
+        post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "thanks"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHAT_CLOSED"));
 
         // ------------------------------------------------ phase 6: Via-platform payment + payout
         User cand3 = candidate();

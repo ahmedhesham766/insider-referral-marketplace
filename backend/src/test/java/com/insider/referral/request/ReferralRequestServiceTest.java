@@ -71,7 +71,7 @@ class ReferralRequestServiceTest {
     @BeforeEach
     void setUp() {
         service = new ReferralRequestService(requests, history, offers, opportunities, candidates, referrers, points,
-                files, notifications, settings, guards, new RateLimiter(clock), clock, proofService, commissionGate, events);
+                files, notifications, settings, guards, new RateLimiter.InMemory(clock), clock, proofService, commissionGate, events);
 
         User candidate = new User();
         candidate.setId(CANDIDATE);

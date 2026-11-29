@@ -1,5 +1,8 @@
 package com.insider.referral.profile;
 
+import java.time.Instant;
+import java.util.List;
+
 /**
  * The ONLY shape in which a referrer is shown to candidates (spec 3.3, 13).
  * Anonymous referrers: no name, no photo, no LinkedIn, and never the user id.
@@ -14,9 +17,18 @@ public record PublicReferrerView(
         String linkedinUrl,
         boolean verifiedProfile,
         boolean verifiedEmployee,
-        ReferrerStats stats) {
+        ReferrerStats stats,
+        List<Review> recentReviews) {
+
+    /** A candidate's public review (spec 9). Never carries who wrote it. */
+    public record Review(int stars, String comment, Instant createdAt) {}
 
     public static PublicReferrerView of(ReferrerProfile p, String companyName, String linkedinUrl, ReferrerStats stats) {
+        return of(p, companyName, linkedinUrl, stats, List.of());
+    }
+
+    public static PublicReferrerView of(ReferrerProfile p, String companyName, String linkedinUrl, ReferrerStats stats,
+                                        List<Review> reviews) {
         boolean anon = p.getDisplayMode() == ReferrerProfile.DisplayMode.ANONYMOUS;
         String role = p.getRoleTitle() == null ? "Employee" : p.getRoleTitle();
         return new PublicReferrerView(
@@ -28,6 +40,7 @@ public record PublicReferrerView(
                 anon ? null : linkedinUrl,
                 p.isVerified(),
                 p.isWorkEmailVerified(),
-                stats);
+                stats,
+                reviews);
     }
 }
