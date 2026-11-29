@@ -1,0 +1,11 @@
+*.iml
+.claude/
+.env
+.idea/
+.vscode/
+backend/target/
+mobile/.dart_tool/
+mobile/build/
+web/.angular/
+web/dist/
+web/node_modules/

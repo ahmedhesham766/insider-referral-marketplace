@@ -1,0 +1,1095 @@
+openapi: 3.0.3
+info:
+  title: Insider Referral Marketplace API
+  version: 0.1.0
+  description: |
+    "Get reviewed by an insider. Get referred if you're a match."
+
+    Single contract for the Angular web app and the Flutter mobile app (clients are generated
+    from this file, see api/README.md). Errors use the ErrorBody schema; `code` is stable and is
+    what clients translate (AR/EN).
+
+    Realtime: STOMP over WebSocket at `/ws`. Send `Authorization: Bearer <accessToken>` in the
+    CONNECT frame, subscribe to `/user/queue/notifications`.
+servers:
+  - url: http://localhost:8080
+security:
+  - bearer: []
+
+tags:
+  - name: auth
+  - name: profile
+  - name: files
+  - name: verification
+  - name: opportunities
+  - name: requests
+  - name: notifications
+  - name: chat
+  - name: payments
+  - name: reports
+  - name: admin
+
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RegisterRequest' } } } }
+      responses:
+        '201': { description: Registered, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refresh
+      security: []
+      description: Rotates the refresh token. Re-using a rotated token revokes every session of that user.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RefreshRequest' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      responses: { '204': { description: Logged out everywhere } }
+  /api/v1/auth/phone/otp:
+    post:
+      tags: [auth]
+      operationId: sendPhoneOtp
+      responses:
+        '202': { description: SMS sent }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/phone/verify:
+    post:
+      tags: [auth]
+      operationId: verifyPhone
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VerifyPhoneRequest' } } } }
+      responses:
+        '200': { description: Verified, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /api/v1/me:
+    get:
+      tags: [auth]
+      operationId: me
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+
+  /api/v1/candidate/profile:
+    get:
+      tags: [profile]
+      operationId: getCandidateProfile
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CandidateProfile' } } } } }
+    put:
+      tags: [profile]
+      operationId: updateCandidateProfile
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateCandidateProfile' } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CandidateProfile' } } } } }
+  /api/v1/candidate/interests:
+    get:
+      tags: [profile]
+      operationId: getInterests
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Interest' } } } } }
+    put:
+      tags: [profile]
+      operationId: replaceInterests
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReplaceInterests' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Interest' } } } } }
+  /api/v1/candidate/points:
+    get:
+      tags: [profile]
+      operationId: getPoints
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PointsBalance' } } } } }
+  /api/v1/referrer/profile:
+    get:
+      tags: [profile]
+      operationId: getReferrerProfile
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReferrerProfile' } } } } }
+    put:
+      tags: [profile]
+      operationId: updateReferrerProfile
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateReferrerProfile' } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReferrerProfile' } } } } }
+  /api/v1/referrer/payout-preview:
+    get:
+      tags: [profile]
+      operationId: payoutPreview
+      parameters: [ { name: price, in: query, schema: { type: number } } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PayoutPreview' } } } } }
+
+  /api/v1/files:
+    post:
+      tags: [files]
+      operationId: uploadFile
+      description: CV must be a PDF (max size is the cv.maxBytes setting). Content is sniffed server-side.
+      parameters:
+        - { name: purpose, in: query, required: true, schema: { $ref: '#/components/schemas/FilePurpose' } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } }
+      responses:
+        '201': { description: Stored, content: { application/json: { schema: { $ref: '#/components/schemas/FileInfo' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /api/v1/files/{id}/download-url:
+    get:
+      tags: [files]
+      operationId: fileDownloadUrl
+      description: Signed URL valid for 5 minutes. CVs only for their owner, the referrer they were sent to, and admins.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DownloadUrl' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /api/v1/companies:
+    get:
+      tags: [opportunities]
+      operationId: searchCompanies
+      security: []
+      parameters: [ { name: q, in: query, schema: { type: string } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Company' } } } } }
+
+  /api/v1/referrer/verification:
+    get:
+      tags: [verification]
+      operationId: currentVerification
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Verification' } } } } }
+    post:
+      tags: [verification]
+      operationId: startVerification
+      description: Generates (or regenerates) the 6-digit code to send to the platform LinkedIn account. Changing company/role re-triggers verification.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StartVerification' } } } }
+      responses: { '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Verification' } } } } }
+
+  /api/v1/opportunities:
+    get:
+      tags: [opportunities]
+      operationId: searchOpportunities
+      security: []
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: companyId, in: query, schema: { type: integer, format: int64 } }
+        - { name: roleCategory, in: query, schema: { type: string } }
+        - { name: seniority, in: query, schema: { type: string } }
+        - { name: location, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OpportunityPage' } } } } }
+    post:
+      tags: [opportunities]
+      operationId: createOpportunity
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateOpportunity' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Opportunity' } } } }
+        '409': { description: 'OPPORTUNITY_EXISTS: join it instead', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorBody' } } } }
+  /api/v1/opportunities/{id}:
+    get:
+      tags: [opportunities]
+      operationId: getOpportunity
+      security: []
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Opportunity' } } } } }
+    delete:
+      tags: [opportunities]
+      operationId: deleteOpportunity
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '204': { description: Deleted; pre-referral requests closed and refunded } }
+  /api/v1/opportunities/{id}/offers:
+    get:
+      tags: [opportunities]
+      operationId: listOffers
+      security: []
+      description: Referrer cards. Anonymous referrers never expose name, photo, LinkedIn or user id.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/OfferCard' } } } } }
+    post:
+      tags: [opportunities]
+      operationId: joinOpportunity
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/JoinOpportunity' } } } }
+      responses: { '201': { description: Joined, content: { application/json: { schema: { $ref: '#/components/schemas/OfferCard' } } } } }
+  /api/v1/referrer/offers:
+    get:
+      tags: [opportunities]
+      operationId: myOffers
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/MyOffer' } } } } }
+  /api/v1/offers/{offerId}:
+    patch:
+      tags: [opportunities]
+      operationId: updateOffer
+      parameters: [ { $ref: '#/components/parameters/OfferId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateOffer' } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OfferCard' } } } } }
+    delete:
+      tags: [opportunities]
+      operationId: deleteOffer
+      parameters: [ { $ref: '#/components/parameters/OfferId' } ]
+      responses: { '204': { description: Deleted } }
+  /api/v1/offers/{offerId}/clear:
+    post:
+      tags: [requests]
+      operationId: clearOffer
+      description: Bulk-close REQUESTED / UNDER_REVIEW (and ACCEPTED if configured) requests with reason CAPACITY_REACHED; points refunded; offer closes.
+      parameters: [ { $ref: '#/components/parameters/OfferId' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ClearResult' } } } } }
+
+  /api/v1/requests:
+    get:
+      tags: [requests]
+      operationId: listRequests
+      description: Candidate → own requests. Referrer → incoming requests (filterable by status).
+      parameters:
+        - { name: status, in: query, schema: { type: array, items: { $ref: '#/components/schemas/RequestStatus' } }, style: form, explode: true }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RequestView' } } } } }
+    post:
+      tags: [requests]
+      operationId: createRequest
+      description: Costs points (points.requestCost). One active request per opportunity.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateRequest' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/RequestView' } } } }
+        '409': { description: 'ACTIVE_REQUEST_EXISTS, REREQUEST_NOT_ALLOWED, PICK_ANOTHER_REFERRER, ALREADY_PROCESSED, OFFER_CLOSED, NOT_ENOUGH_POINTS', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorBody' } } } }
+  /api/v1/requests/{id}:
+    get:
+      tags: [requests]
+      operationId: getRequest
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { $ref: '#/components/responses/Request' }, '404': { $ref: '#/components/responses/Error' } }
+  /api/v1/requests/{id}/history:
+    get:
+      tags: [requests]
+      operationId: requestHistory
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: Timeline, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } } } } }
+  /api/v1/requests/{id}/open:
+    post: { tags: [requests], operationId: openRequest, parameters: [ { $ref: '#/components/parameters/Id' } ], responses: { '200': { $ref: '#/components/responses/Request' }, '409': { $ref: '#/components/responses/Error' } } }
+  /api/v1/requests/{id}/accept:
+    post: { tags: [requests], operationId: acceptRequest, parameters: [ { $ref: '#/components/parameters/Id' } ], responses: { '200': { $ref: '#/components/responses/Request' }, '409': { $ref: '#/components/responses/Error' } } }
+  /api/v1/requests/{id}/reject:
+    post:
+      tags: [requests]
+      operationId: rejectRequest
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RejectRequest' } } } }
+      responses: { '200': { $ref: '#/components/responses/Request' }, '400': { $ref: '#/components/responses/Error' } }
+  /api/v1/requests/{id}/referred:
+    post:
+      tags: [requests]
+      operationId: markReferred
+      description: 'Sent to HR, optionally with a proof file (purpose PROOF).'
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { proofFileId: { type: integer, format: int64 } } } } } }
+      responses: { '200': { $ref: '#/components/responses/Request' } }
+  /api/v1/requests/{id}/interview:
+    post:
+      tags: [requests]
+      operationId: markInterview
+      description: Candidate → payment due now. Referrer → candidate must confirm within request.interviewConfirmDays (silence = confirmed).
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { $ref: '#/components/responses/Request' } }
+  /api/v1/requests/{id}/interview/confirm:
+    post: { tags: [requests], operationId: confirmInterview, parameters: [ { $ref: '#/components/parameters/Id' } ], responses: { '200': { $ref: '#/components/responses/Request' } } }
+  /api/v1/requests/{id}/not-selected:
+    post:
+      tags: [requests]
+      operationId: markNotSelected
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { note: { type: string } } } } } }
+      responses: { '200': { $ref: '#/components/responses/Request' } }
+
+  /api/v1/notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Notification' } } } } }
+  /api/v1/notifications/unread-count:
+    get:
+      tags: [notifications]
+      operationId: unreadCount
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { count: { type: integer, format: int64 } } } } } } }
+  /api/v1/notifications/{id}/read:
+    post: { tags: [notifications], operationId: markNotificationRead, parameters: [ { $ref: '#/components/parameters/Id' } ], responses: { '204': { description: OK } } }
+  /api/v1/notifications/read-all:
+    post: { tags: [notifications], operationId: markAllNotificationsRead, responses: { '204': { description: OK } } }
+  /api/v1/devices:
+    post:
+      tags: [notifications]
+      operationId: registerDevice
+      description: Register the FCM token of this mobile install.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DeviceTokenRequest' } } } }
+      responses: { '204': { description: OK } }
+  /api/v1/devices/{token}:
+    delete:
+      tags: [notifications]
+      operationId: unregisterDevice
+      parameters: [ { name: token, in: path, required: true, schema: { type: string } } ]
+      responses: { '204': { description: OK } }
+
+  /api/v1/admin/verifications:
+    get:
+      tags: [admin]
+      operationId: adminVerificationQueue
+      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AdminVerification' } } } } }
+  /api/v1/admin/verifications/{id}/approve:
+    post:
+      tags: [admin]
+      operationId: adminApproveVerification
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AdminVerification' } } } } }
+  /api/v1/admin/verifications/{id}/reject:
+    post:
+      tags: [admin]
+      operationId: adminRejectVerification
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AdminVerification' } } } } }
+  /api/v1/admin/settings:
+    get:
+      tags: [admin]
+      operationId: adminGetSettings
+      responses: { '200': { $ref: '#/components/responses/Settings' } }
+    put:
+      tags: [admin]
+      operationId: adminUpdateSettings
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } } }
+      responses: { '200': { $ref: '#/components/responses/Settings' } }
+
+  # ---------------------------------------------------------------- phase 5: chat + proofs
+  /api/v1/requests/{id}/chat:
+    get:
+      tags: [chat]
+      operationId: listChat
+      description: Readable by both parties once the request was accepted (and forever after), and by admins.
+      parameters: [ { $ref: '#/components/parameters/Id' }, { name: afterId, in: query, schema: { type: integer, format: int64 } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ChatMessage' } } } } }
+    post:
+      tags: [chat]
+      operationId: sendChat
+      description: Writable from ACCEPTED until the request ends. Phone numbers, emails and contact links are replaced by [hidden] before storage. The other party receives it on /user/queue/chat.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SendChat' } } } }
+      responses:
+        '201': { description: Sent, content: { application/json: { schema: { $ref: '#/components/schemas/ChatMessage' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/requests/{id}/proofs:
+    get:
+      tags: [requests]
+      operationId: listProofs
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Proof' } } } } }
+    post:
+      tags: [requests]
+      operationId: addProof
+      description: REFERRAL proofs from REFERRED onward, INTERVIEW proofs from INTERVIEW_SCHEDULED onward. File must be uploaded with purpose PROOF.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [type, fileId], properties: { type: { type: string, enum: [REFERRAL, INTERVIEW] }, fileId: { type: integer, format: int64 } } } } } }
+      responses:
+        '201': { description: Added, content: { application/json: { schema: { $ref: '#/components/schemas/Proof' } } } }
+
+  # ---------------------------------------------------------------- phase 6: payments
+  /api/v1/requests/{id}/payment:
+    get:
+      tags: [payments]
+      operationId: getPayment
+      description: Exists once payment is due (interview confirmed). The candidate sees where to pay (referrer's InstaPay in Direct mode, the platform's otherwise); the referrer sees their net.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { $ref: '#/components/responses/Payment' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/requests/{id}/payment/mark-paid:
+    post:
+      tags: [payments]
+      operationId: markPaid
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FileRef' } } } }
+      responses: { '200': { $ref: '#/components/responses/Payment' } }
+  /api/v1/requests/{id}/payment/confirm:
+    post:
+      tags: [payments]
+      operationId: confirmPaymentReceived
+      description: Direct mode only. The referrer confirms receipt; the request becomes PAID then COMPLETED and a commission due is created.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { $ref: '#/components/responses/Payment' } }
+  /api/v1/requests/{id}/payment/remind:
+    post:
+      tags: [payments]
+      operationId: remindCandidate
+      description: Referrer's "Remind candidate" button; once per 24h.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { $ref: '#/components/responses/Payment' } }
+  /api/v1/referrer/commissions:
+    get:
+      tags: [payments]
+      operationId: myCommissions
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Commission' } } } } }
+  /api/v1/referrer/commissions/{id}/proof:
+    post:
+      tags: [payments]
+      operationId: uploadCommissionProof
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FileRef' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Commission' } } } }
+
+  # ---------------------------------------------------------------- phase 7: reports, ratings
+  /api/v1/requests/{id}/reports:
+    post:
+      tags: [reports]
+      operationId: createReport
+      description: Either party, from ACCEPTED onward. Flags the request as disputed.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateReport' } } } }
+      responses:
+        '201': { description: Filed, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+  /api/v1/requests/{id}/interview/dispute:
+    post:
+      tags: [reports]
+      operationId: disputeInterview
+      description: Candidate disputes the referrer's interview claim; stops the automatic confirmation and opens an admin case.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { description: { type: string } } } } } }
+      responses:
+        '201': { description: Filed, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+  /api/v1/requests/{id}/rating:
+    get:
+      tags: [requests]
+      operationId: myRating
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { $ref: '#/components/responses/Rating' }, '404': { $ref: '#/components/responses/Error' } }
+    post:
+      tags: [requests]
+      operationId: rate
+      description: After COMPLETED or NOT_SELECTED. Candidate-to-referrer is public (track record); referrer-to-candidate is visible to admins only.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [stars], properties: { stars: { type: integer, minimum: 1, maximum: 5 }, comment: { type: string } } } } } }
+      responses: { '201': { $ref: '#/components/responses/Rating' } }
+
+  # ---------------------------------------------------------------- admin (phases 6-7)
+  /api/v1/admin/payments:
+    get:
+      tags: [admin]
+      operationId: adminPayments
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [DUE, MARKED_PAID, CONFIRMED, PAYOUT_SENT] } }
+        - { name: mode, in: query, schema: { $ref: '#/components/schemas/PayoutMode' } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Payment' } } } } }
+  /api/v1/admin/payments/{id}/confirm:
+    post:
+      tags: [admin]
+      operationId: adminConfirmPayment
+      description: Via-platform payment received.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { $ref: '#/components/responses/Payment' } }
+  /api/v1/admin/payments/{id}/payout:
+    post:
+      tags: [admin]
+      operationId: adminMarkPayout
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reference], properties: { reference: { type: string } } } } } }
+      responses: { '200': { $ref: '#/components/responses/Payment' } }
+  /api/v1/admin/commissions:
+    get:
+      tags: [admin]
+      operationId: adminCommissions
+      parameters: [ { name: status, in: query, schema: { type: string, enum: [PENDING, PROOF_UPLOADED, CONFIRMED], default: PROOF_UPLOADED } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Commission' } } } } }
+  /api/v1/admin/commissions/{id}/confirm:
+    post:
+      tags: [admin]
+      operationId: adminConfirmCommission
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Commission' } } } }
+  /api/v1/admin/reports:
+    get:
+      tags: [admin]
+      operationId: adminReports
+      parameters: [ { name: status, in: query, schema: { type: string, enum: [OPEN, DISMISSED, ACTION_TAKEN], default: OPEN } }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Size' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Report' } } } } }
+  /api/v1/admin/reports/{id}:
+    get:
+      tags: [admin]
+      operationId: adminReportCase
+      description: Report plus the full request, timeline, chat and proofs.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReportCase' } } } }
+  /api/v1/admin/reports/{id}/resolve:
+    post:
+      tags: [admin]
+      operationId: adminResolveReport
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ResolveReport' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+  /api/v1/admin/users:
+    get:
+      tags: [admin]
+      operationId: adminSearchUsers
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: 'email / phone / LinkedIn contains' }
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
+        - { name: status, in: query, schema: { type: string, enum: [ACTIVE, BLOCKED] } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { content: { type: array, items: { $ref: '#/components/schemas/AdminUser' } }, totalElements: { type: integer, format: int64 } } } } } }
+  /api/v1/admin/users/{id}:
+    get:
+      tags: [admin]
+      operationId: adminGetUser
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { $ref: '#/components/responses/AdminUser' } }
+  /api/v1/admin/users/{id}/block:
+    post:
+      tags: [admin]
+      operationId: adminBlockUser
+      description: Login refused, tokens revoked, phone + LinkedIn blacklisted, open offers/requests closed (candidates refunded).
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } } }
+      responses: { '200': { $ref: '#/components/responses/AdminUser' } }
+  /api/v1/admin/users/{id}/unblock:
+    post:
+      tags: [admin]
+      operationId: adminUnblockUser
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { $ref: '#/components/responses/AdminUser' } }
+  /api/v1/admin/stats:
+    get:
+      tags: [admin]
+      operationId: adminStats
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AdminStats' } } } }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    OfferId: { name: offerId, in: path, required: true, schema: { type: integer, format: int64 } }
+    Page: { name: page, in: query, schema: { type: integer, default: 0 } }
+    Size: { name: size, in: query, schema: { type: integer, default: 20 } }
+
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorBody' } } }
+    Request:
+      description: The request as seen by the caller
+      content: { application/json: { schema: { $ref: '#/components/schemas/RequestView' } } }
+    Payment:
+      description: The payment as seen by the caller
+      content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } }
+    Rating:
+      description: Rating
+      content: { application/json: { schema: { type: object, properties: { requestId: { type: integer, format: int64 }, stars: { type: integer }, comment: { type: string }, createdAt: { type: string, format: date-time } } } } }
+    AdminUser:
+      description: User as seen by admins
+      content: { application/json: { schema: { $ref: '#/components/schemas/AdminUser' } } }
+    Settings:
+      description: All [CONFIG] values
+      content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } }
+
+  schemas:
+    ErrorBody:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, example: ACTIVE_REQUEST_EXISTS }
+        message: { type: string }
+        fields: { type: object, additionalProperties: { type: string } }
+        timestamp: { type: string, format: date-time }
+
+    Role: { type: string, enum: [CANDIDATE, REFERRER, ADMIN] }
+    RequestStatus:
+      type: string
+      enum: [REQUESTED, UNDER_REVIEW, ACCEPTED, REFERRED, INTERVIEW_SCHEDULED, PAID, COMPLETED, REJECTED, EXPIRED, CLOSED_BY_REFERRER, OPPORTUNITY_DELETED, NOT_SELECTED, CANCELLED]
+    RejectionReason: { type: string, enum: [CV_NOT_MATCH, ROLE_NOT_APPLICABLE, CV_NEEDS_IMPROVEMENT, OTHER] }
+    ActorType: { type: string, enum: [CANDIDATE, REFERRER, ADMIN, SYSTEM] }
+    DisplayMode: { type: string, enum: [PUBLIC, ANONYMOUS] }
+    PayoutMode: { type: string, enum: [DIRECT, PLATFORM] }
+    VerificationStatus: { type: string, enum: [UNVERIFIED, PENDING_VERIFICATION, VERIFIED, VERIFICATION_REJECTED] }
+    FilePurpose: { type: string, enum: [CV, PHOTO, PROOF, CHAT_ATTACHMENT, REPORT_ATTACHMENT] }
+    OfferStatus: { type: string, enum: [OPEN, FULL, CLEARED, DELETED] }
+
+    RegisterRequest:
+      type: object
+      required: [email, password, role, fullName, phone, linkedinUrl]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        role: { type: string, enum: [CANDIDATE, REFERRER] }
+        fullName: { type: string }
+        phone: { type: string, example: '01012345678' }
+        linkedinUrl: { type: string, example: 'https://www.linkedin.com/in/your-name' }
+        locale: { type: string, enum: [ar, en] }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties: { email: { type: string }, password: { type: string } }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties: { refreshToken: { type: string } }
+    VerifyPhoneRequest:
+      type: object
+      required: [code]
+      properties: { code: { type: string, pattern: '^\d{6}$' } }
+    Me:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        role: { $ref: '#/components/schemas/Role' }
+        email: { type: string }
+        phone: { type: string }
+        phoneVerified: { type: boolean }
+        linkedinUrl: { type: string }
+        locale: { type: string }
+    TokenResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        expiresIn: { type: integer, format: int64, description: seconds }
+        user: { $ref: '#/components/schemas/Me' }
+
+    CandidateProfile:
+      type: object
+      properties:
+        userId: { type: integer, format: int64 }
+        fullName: { type: string }
+        defaultCvFileId: { type: integer, format: int64 }
+        pointsBalance: { type: integer }
+    UpdateCandidateProfile:
+      type: object
+      properties: { fullName: { type: string }, defaultCvFileId: { type: integer, format: int64 } }
+    Interest:
+      type: object
+      properties:
+        roleCategory: { type: string }
+        companyId: { type: integer, format: int64 }
+        seniority: { type: string }
+        location: { type: string }
+    ReplaceInterests:
+      type: object
+      required: [interests]
+      properties: { interests: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/Interest' } } }
+    PointsBalance:
+      type: object
+      properties:
+        balance: { type: integer }
+        dailyAllowance: { type: integer }
+        nextResetAt: { type: string, format: date-time }
+
+    ReferrerStats:
+      type: object
+      properties:
+        requestsAccepted: { type: integer, format: int64 }
+        referralsSent: { type: integer, format: int64 }
+        reachedInterview: { type: integer, format: int64 }
+        interviewRate: { type: number, nullable: true }
+        averageRating: { type: number, nullable: true }
+        ratingCount: { type: integer, format: int64 }
+        expiredWithoutAction: { type: integer, format: int64 }
+        avgResponseMinutes: { type: integer, format: int64, nullable: true }
+    PublicReferrer:
+      type: object
+      description: How candidates see a referrer. Anonymous → displayName "Anonymous <role>", no photo, no LinkedIn. Never contains a user id.
+      properties:
+        displayName: { type: string }
+        anonymous: { type: boolean }
+        companyName: { type: string }
+        roleTitle: { type: string }
+        photoFileId: { type: integer, format: int64, nullable: true }
+        linkedinUrl: { type: string, nullable: true }
+        verifiedProfile: { type: boolean }
+        verifiedEmployee: { type: boolean }
+        stats: { $ref: '#/components/schemas/ReferrerStats' }
+    ReferrerProfile:
+      type: object
+      properties:
+        userId: { type: integer, format: int64 }
+        fullName: { type: string }
+        photoFileId: { type: integer, format: int64 }
+        companyId: { type: integer, format: int64 }
+        companyName: { type: string }
+        roleTitle: { type: string }
+        displayMode: { $ref: '#/components/schemas/DisplayMode' }
+        verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+        payoutMode: { $ref: '#/components/schemas/PayoutMode' }
+        instapayNumber: { type: string }
+        stats: { $ref: '#/components/schemas/ReferrerStats' }
+    UpdateReferrerProfile:
+      type: object
+      properties:
+        fullName: { type: string }
+        photoFileId: { type: integer, format: int64 }
+        displayMode: { $ref: '#/components/schemas/DisplayMode' }
+        payoutMode: { $ref: '#/components/schemas/PayoutMode' }
+        instapayNumber: { type: string }
+    PayoutPreview:
+      type: object
+      properties:
+        price: { type: number }
+        directCommissionPct: { type: number }
+        directNet: { type: number }
+        platformCommissionPct: { type: number }
+        platformNet: { type: number }
+
+    FileInfo:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        purpose: { $ref: '#/components/schemas/FilePurpose' }
+        originalName: { type: string }
+        mime: { type: string }
+        size: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+    DownloadUrl:
+      type: object
+      properties: { url: { type: string }, expiresAt: { type: string, format: date-time } }
+    Company:
+      type: object
+      properties: { id: { type: integer, format: int64 }, name: { type: string } }
+
+    StartVerification:
+      type: object
+      required: [companyName, roleTitle]
+      properties: { companyName: { type: string }, roleTitle: { type: string } }
+    Verification:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED, SUPERSEDED] }
+        otp: { type: string, description: Only while PENDING }
+        platformLinkedinUrl: { type: string, description: Where to send the code }
+        linkedinUrl: { type: string }
+        companyName: { type: string }
+        roleTitle: { type: string }
+        expiresAt: { type: string, format: date-time }
+        expired: { type: boolean }
+        reason: { type: string }
+        createdAt: { type: string, format: date-time }
+    AdminVerification:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        userId: { type: integer, format: int64 }
+        fullName: { type: string }
+        email: { type: string }
+        otp: { type: string }
+        linkedinUrl: { type: string }
+        companyName: { type: string }
+        roleTitle: { type: string }
+        expiresAt: { type: string, format: date-time }
+        expired: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    CreateOpportunity:
+      type: object
+      required: [title, roleCategory, capacity]
+      properties:
+        title: { type: string }
+        jobLink: { type: string, description: Recommended; used for dedup }
+        jobExternalId: { type: string, description: Recommended; used for dedup }
+        roleCategory: { type: string, example: BACKEND }
+        seniority: { type: string, example: SENIOR }
+        location: { type: string }
+        description: { type: string }
+        price: { type: number, description: 'EGP; defaults to offer.defaultPrice (200)' }
+        capacity: { type: integer, minimum: 1, maximum: 500 }
+    JoinOpportunity:
+      type: object
+      required: [capacity]
+      properties: { price: { type: number }, capacity: { type: integer, minimum: 1, maximum: 500 } }
+    UpdateOffer:
+      type: object
+      properties: { price: { type: number }, capacity: { type: integer, minimum: 1, maximum: 500 } }
+    Opportunity:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        companyId: { type: integer, format: int64 }
+        companyName: { type: string }
+        title: { type: string }
+        jobLink: { type: string }
+        jobExternalId: { type: string }
+        roleCategory: { type: string }
+        seniority: { type: string }
+        location: { type: string }
+        description: { type: string }
+        status: { type: string, enum: [OPEN, CLOSED, DELETED] }
+        openOffers: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+    OpportunityPage:
+      type: object
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/Opportunity' } }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+        number: { type: integer }
+        size: { type: integer }
+    OfferCard:
+      type: object
+      properties:
+        offerId: { type: integer, format: int64 }
+        price: { type: number }
+        capacity: { type: integer }
+        remainingCapacity: { type: integer }
+        status: { $ref: '#/components/schemas/OfferStatus' }
+        referrer: { $ref: '#/components/schemas/PublicReferrer' }
+    MyOffer:
+      type: object
+      properties:
+        offerId: { type: integer, format: int64 }
+        opportunity: { $ref: '#/components/schemas/Opportunity' }
+        price: { type: number }
+        capacity: { type: integer }
+        acceptedCount: { type: integer }
+        status: { $ref: '#/components/schemas/OfferStatus' }
+        createdAt: { type: string, format: date-time }
+    ClearResult:
+      type: object
+      properties: { offerId: { type: integer, format: int64 }, closedRequests: { type: integer } }
+
+    CreateRequest:
+      type: object
+      required: [offerId]
+      properties:
+        offerId: { type: integer, format: int64 }
+        cvFileId: { type: integer, format: int64, description: Defaults to the profile CV }
+        linkedinUrl: { type: string, description: Defaults to the account LinkedIn }
+        message: { type: string, maxLength: 2000 }
+    RejectRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/RejectionReason' }
+        feedback: { type: string, description: Required for CV_NEEDS_IMPROVEMENT and OTHER }
+    OpportunitySummary:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        companyName: { type: string }
+        roleCategory: { type: string }
+        seniority: { type: string }
+        location: { type: string }
+        jobLink: { type: string }
+    CandidateSummary:
+      type: object
+      description: Only present for the referrer (and admin).
+      properties:
+        fullName: { type: string }
+        linkedinUrl: { type: string }
+        cvFileId: { type: integer, format: int64 }
+    RequestView:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        status: { $ref: '#/components/schemas/RequestStatus' }
+        disputed: { type: boolean }
+        opportunity: { $ref: '#/components/schemas/OpportunitySummary' }
+        offerId: { type: integer, format: int64 }
+        price: { type: number }
+        payoutMode: { $ref: '#/components/schemas/PayoutMode' }
+        message: { type: string }
+        rejectionReason: { $ref: '#/components/schemas/RejectionReason' }
+        expiresAt: { type: string, format: date-time, nullable: true }
+        interviewConfirmDeadline: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        referrer: { $ref: '#/components/schemas/PublicReferrer' }
+        candidate: { $ref: '#/components/schemas/CandidateSummary' }
+    HistoryEntry:
+      type: object
+      properties:
+        fromStatus: { $ref: '#/components/schemas/RequestStatus' }
+        toStatus: { $ref: '#/components/schemas/RequestStatus' }
+        actorType: { $ref: '#/components/schemas/ActorType' }
+        reasonCode: { type: string }
+        reasonText: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    Notification:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        type:
+          type: string
+          enum: [NEW_OPPORTUNITY_MATCH, NEW_OPPORTUNITY_IN_COMPANY, NEW_REQUEST, REQUEST_STATUS_CHANGED, REQUEST_EXPIRING_SOON, NEW_CHAT_MESSAGE, PAYMENT_DUE, PAYMENT_REMINDER, PAYMENT_MARKED_PAID, PAYMENT_CONFIRMED, PAYOUT_SENT, COMMISSION_DUE, COMMISSION_OVERDUE, COMMISSION_CONFIRMED, NEW_PROOF, VERIFICATION_APPROVED, VERIFICATION_REJECTED, REPORT_OUTCOME, ACCOUNT_BLOCKED]
+        payloadJson: { type: string, description: 'JSON; includes "link" for deep links, e.g. /requests/42' }
+        readAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+    DeviceTokenRequest:
+      type: object
+      required: [token, platform]
+      properties:
+        token: { type: string }
+        platform: { type: string, enum: [ANDROID, IOS, WEB] }
+    Settings:
+      type: object
+      additionalProperties: { type: string }
+      example: { points.daily: '10', request.responseTimeoutHours: '72', payment.commissionDirectPct: '20' }
+    SendChat:
+      type: object
+      properties:
+        body: { type: string, maxLength: 4000 }
+        attachmentFileId: { type: integer, format: int64, description: 'File uploaded with purpose CHAT_ATTACHMENT or PROOF' }
+    ChatMessage:
+      type: object
+      description: The sender is a role, never a user id (anonymity).
+      properties:
+        id: { type: integer, format: int64 }
+        requestId: { type: integer, format: int64 }
+        senderRole: { $ref: '#/components/schemas/ActorType' }
+        mine: { type: boolean }
+        body: { type: string, nullable: true }
+        attachmentFileId: { type: integer, format: int64, nullable: true }
+        createdAt: { type: string, format: date-time }
+    Proof:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        type: { type: string, enum: [REFERRAL, INTERVIEW, PAYMENT, COMMISSION] }
+        uploadedByRole: { $ref: '#/components/schemas/ActorType' }
+        mine: { type: boolean }
+        fileId: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+    FileRef:
+      type: object
+      required: [fileId]
+      properties: { fileId: { type: integer, format: int64 } }
+    Payment:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        requestId: { type: integer, format: int64 }
+        mode: { $ref: '#/components/schemas/PayoutMode' }
+        status: { type: string, enum: [DUE, MARKED_PAID, CONFIRMED, PAYOUT_SENT] }
+        amount: { type: number }
+        commissionPct: { type: number, description: Hidden from the candidate }
+        commissionAmount: { type: number, description: Hidden from the candidate }
+        referrerNet: { type: number, description: Hidden from the candidate }
+        instructions:
+          type: object
+          description: For the payer (candidate) and admins only, while payment is due.
+          properties: { method: { type: string, example: INSTAPAY }, payTo: { type: string }, checkoutUrl: { type: string, nullable: true } }
+        payoutReference: { type: string }
+        dueAt: { type: string, format: date-time }
+        paidMarkedAt: { type: string, format: date-time }
+        confirmedAt: { type: string, format: date-time }
+        payoutAt: { type: string, format: date-time }
+    Commission:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        paymentId: { type: integer, format: int64 }
+        requestId: { type: integer, format: int64 }
+        amount: { type: number }
+        status: { type: string, enum: [PENDING, PROOF_UPLOADED, CONFIRMED] }
+        dueAt: { type: string, format: date-time }
+        overdue: { type: boolean, description: An overdue PENDING commission blocks accepting new requests }
+        proofFileId: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+    CreateReport:
+      type: object
+      required: [reason, description]
+      properties:
+        reason: { type: string, enum: [DID_NOT_PAY, DID_NOT_REFER, FAKE_PROFILE, ABUSE, OTHER] }
+        description: { type: string }
+        attachmentFileIds: { type: array, maxItems: 10, items: { type: integer, format: int64 } }
+    Report:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        requestId: { type: integer, format: int64 }
+        reporterRole: { $ref: '#/components/schemas/ActorType' }
+        reason: { type: string, enum: [DID_NOT_PAY, DID_NOT_REFER, FAKE_PROFILE, ABUSE, OTHER, INTERVIEW_DISPUTE] }
+        description: { type: string }
+        status: { type: string, enum: [OPEN, DISMISSED, ACTION_TAKEN] }
+        resolution: { type: string }
+        attachmentFileIds: { type: array, items: { type: integer, format: int64 } }
+        createdAt: { type: string, format: date-time }
+        resolvedAt: { type: string, format: date-time }
+    ReportCase:
+      type: object
+      properties:
+        report: { $ref: '#/components/schemas/Report' }
+        reporterId: { type: integer, format: int64 }
+        reportedId: { type: integer, format: int64 }
+        request: { $ref: '#/components/schemas/RequestView' }
+        history: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } }
+        chat: { type: array, items: { $ref: '#/components/schemas/ChatMessage' } }
+        proofs: { type: array, items: { $ref: '#/components/schemas/Proof' } }
+    ResolveReport:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [DISMISS, BLOCK_REPORTED, BLOCK_REPORTER, CONFIRM_INTERVIEW, CLOSE_WITHOUT_PAYMENT] }
+        resolution: { type: string }
+    AdminUser:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        role: { $ref: '#/components/schemas/Role' }
+        fullName: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        phoneVerified: { type: boolean }
+        linkedinUrl: { type: string }
+        status: { type: string, enum: [ACTIVE, BLOCKED] }
+        createdAt: { type: string, format: date-time }
+        blockedAt: { type: string, format: date-time }
+        blockedReason: { type: string }
+        companyName: { type: string }
+        roleTitle: { type: string }
+        verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+        displayMode: { $ref: '#/components/schemas/DisplayMode' }
+        referrerStats: { $ref: '#/components/schemas/ReferrerStats' }
+    AdminStats:
+      type: object
+      properties:
+        users: { type: object, description: 'role -> status -> count', additionalProperties: { type: object, additionalProperties: { type: integer, format: int64 } } }
+        opportunities: { type: object, additionalProperties: { type: integer, format: int64 } }
+        requests: { type: object, additionalProperties: { type: integer, format: int64 } }
+        gmv: { type: number, description: Confirmed candidate payments }
+        revenueCollected: { type: number, description: Via-platform commission plus confirmed Direct commission dues }
+        commissionOutstanding: { type: number }
+        openReports: { type: integer, format: int64 }
+        pendingVerifications: { type: integer, format: int64 }

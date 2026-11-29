@@ -1,0 +1,138 @@
+// Typed mirror of /api/openapi.yaml. Keep in sync with the contract.
+
+export type Role = 'CANDIDATE' | 'REFERRER' | 'ADMIN';
+export type RequestStatus =
+  | 'REQUESTED' | 'UNDER_REVIEW' | 'ACCEPTED' | 'REFERRED' | 'INTERVIEW_SCHEDULED' | 'PAID' | 'COMPLETED'
+  | 'REJECTED' | 'EXPIRED' | 'CLOSED_BY_REFERRER' | 'OPPORTUNITY_DELETED' | 'NOT_SELECTED' | 'CANCELLED';
+export type RejectionReason = 'CV_NOT_MATCH' | 'ROLE_NOT_APPLICABLE' | 'CV_NEEDS_IMPROVEMENT' | 'OTHER';
+export type ActorType = 'CANDIDATE' | 'REFERRER' | 'ADMIN' | 'SYSTEM';
+export type DisplayMode = 'PUBLIC' | 'ANONYMOUS';
+export type PayoutMode = 'DIRECT' | 'PLATFORM';
+export type VerificationStatus = 'UNVERIFIED' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'VERIFICATION_REJECTED';
+export type FilePurpose = 'CV' | 'PHOTO' | 'PROOF' | 'CHAT_ATTACHMENT' | 'REPORT_ATTACHMENT';
+export type OfferStatus = 'OPEN' | 'FULL' | 'CLEARED' | 'DELETED';
+
+export const TERMINAL_STATUSES: RequestStatus[] =
+  ['REJECTED', 'EXPIRED', 'CLOSED_BY_REFERRER', 'OPPORTUNITY_DELETED', 'NOT_SELECTED', 'COMPLETED', 'CANCELLED'];
+
+export interface ErrorBody { code: string; message: string; fields?: Record<string, string>; }
+
+export interface Me {
+  id: number; role: Role; email: string; phone?: string; phoneVerified: boolean; linkedinUrl?: string; locale: string;
+}
+export interface TokenResponse { accessToken: string; refreshToken: string; expiresIn: number; user: Me; }
+export interface RegisterRequest {
+  email: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string; phone: string;
+  linkedinUrl: string; locale?: 'ar' | 'en';
+}
+
+export interface CandidateProfile { userId: number; fullName: string; defaultCvFileId?: number; pointsBalance: number; }
+export interface Interest { roleCategory?: string | null; companyId?: number | null; seniority?: string | null; location?: string | null; }
+export interface PointsBalance { balance: number; dailyAllowance: number; nextResetAt: string; }
+
+export interface ReferrerStats {
+  requestsAccepted: number; referralsSent: number; reachedInterview: number; interviewRate?: number;
+  averageRating?: number; ratingCount: number; expiredWithoutAction: number; avgResponseMinutes?: number;
+}
+export interface PublicReferrer {
+  displayName: string; anonymous: boolean; companyName?: string; roleTitle?: string; photoFileId?: number;
+  linkedinUrl?: string; verifiedProfile: boolean; verifiedEmployee: boolean; stats: ReferrerStats;
+}
+export interface ReferrerProfile {
+  userId: number; fullName: string; photoFileId?: number; companyId?: number; companyName?: string; roleTitle?: string;
+  displayMode: DisplayMode; verificationStatus: VerificationStatus; payoutMode: PayoutMode; instapayNumber?: string;
+  stats: ReferrerStats;
+}
+export interface PayoutPreview {
+  price: number; directCommissionPct: number; directNet: number; platformCommissionPct: number; platformNet: number;
+}
+
+export interface FileInfo { id: number; purpose: FilePurpose; originalName: string; mime: string; size: number; }
+export interface DownloadUrl { url: string; expiresAt: string; }
+export interface Company { id: number; name: string; }
+
+export interface Verification {
+  id: number; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUPERSEDED'; otp?: string; platformLinkedinUrl: string;
+  linkedinUrl: string; companyName: string; roleTitle: string; expiresAt: string; expired: boolean; reason?: string;
+  createdAt: string;
+}
+export interface AdminVerification {
+  id: number; userId: number; fullName: string; email: string; otp: string; linkedinUrl: string; companyName: string;
+  roleTitle: string; expiresAt: string; expired: boolean; createdAt: string;
+}
+
+export interface CreateOpportunity {
+  title: string; jobLink?: string; jobExternalId?: string; roleCategory: string; seniority?: string; location?: string;
+  description?: string; price?: number; capacity: number;
+}
+export interface Opportunity {
+  id: number; companyId: number; companyName: string; title: string; jobLink?: string; jobExternalId?: string;
+  roleCategory: string; seniority?: string; location?: string; description?: string;
+  status: 'OPEN' | 'CLOSED' | 'DELETED'; openOffers: number; createdAt: string;
+}
+export interface Page<T> { content: T[]; totalElements: number; totalPages: number; number: number; size: number; }
+export interface OfferCard {
+  offerId: number; price: number; capacity: number; remainingCapacity: number; status: OfferStatus; referrer: PublicReferrer;
+}
+export interface MyOffer {
+  offerId: number; opportunity: Opportunity; price: number; capacity: number; acceptedCount: number;
+  status: OfferStatus; createdAt: string;
+}
+
+export interface CreateRequest { offerId: number; cvFileId?: number; linkedinUrl?: string; message?: string; }
+export interface RequestView {
+  id: number; status: RequestStatus; disputed: boolean;
+  opportunity: { id: number; title: string; companyName: string; roleCategory: string; seniority?: string; location?: string; jobLink?: string };
+  offerId: number; price: number; payoutMode?: PayoutMode; message?: string; rejectionReason?: RejectionReason;
+  expiresAt?: string; interviewConfirmDeadline?: string; createdAt: string; updatedAt: string;
+  referrer: PublicReferrer; candidate?: { fullName: string; linkedinUrl: string; cvFileId: number };
+}
+export interface HistoryEntry {
+  fromStatus?: RequestStatus; toStatus: RequestStatus; actorType: ActorType; reasonCode?: string; reasonText?: string; createdAt: string;
+}
+
+export interface AppNotification { id: number; type: string; payloadJson: string; readAt?: string; createdAt: string; }
+
+// ---- phases 5-7 ----
+
+export interface ChatMessage {
+  id: number; requestId: number; senderRole: ActorType; mine: boolean; body?: string; attachmentFileId?: number; createdAt: string;
+}
+export type ProofType = 'REFERRAL' | 'INTERVIEW' | 'PAYMENT' | 'COMMISSION';
+export interface Proof { id: number; type: ProofType; uploadedByRole: ActorType; mine: boolean; fileId: number; createdAt: string; }
+
+export type PaymentStatus = 'DUE' | 'MARKED_PAID' | 'CONFIRMED' | 'PAYOUT_SENT';
+export interface Payment {
+  id: number; requestId: number; mode: PayoutMode; status: PaymentStatus; amount: number;
+  commissionPct?: number; commissionAmount?: number; referrerNet?: number;
+  instructions?: { method: string; payTo?: string; checkoutUrl?: string };
+  payoutReference?: string; dueAt: string; paidMarkedAt?: string; confirmedAt?: string; payoutAt?: string;
+}
+export type CommissionStatus = 'PENDING' | 'PROOF_UPLOADED' | 'CONFIRMED';
+export interface Commission {
+  id: number; paymentId: number; requestId: number; amount: number; status: CommissionStatus; dueAt: string;
+  overdue: boolean; proofFileId?: number; createdAt: string;
+}
+
+export type ReportReason = 'DID_NOT_PAY' | 'DID_NOT_REFER' | 'FAKE_PROFILE' | 'ABUSE' | 'OTHER' | 'INTERVIEW_DISPUTE';
+export type ReportStatus = 'OPEN' | 'DISMISSED' | 'ACTION_TAKEN';
+export type ReportAction = 'DISMISS' | 'BLOCK_REPORTED' | 'BLOCK_REPORTER' | 'CONFIRM_INTERVIEW' | 'CLOSE_WITHOUT_PAYMENT';
+export interface Report {
+  id: number; requestId: number; reporterRole: ActorType; reason: ReportReason; description?: string; status: ReportStatus;
+  resolution?: string; attachmentFileIds: number[]; createdAt: string; resolvedAt?: string;
+}
+export interface ReportCase {
+  report: Report; reporterId: number; reportedId: number; request: RequestView; history: HistoryEntry[];
+  chat: ChatMessage[]; proofs: Proof[];
+}
+export interface Rating { requestId: number; stars: number; comment?: string; createdAt: string; }
+
+export interface AdminUser {
+  id: number; role: Role; fullName?: string; email: string; phone?: string; phoneVerified: boolean; linkedinUrl?: string;
+  status: 'ACTIVE' | 'BLOCKED'; createdAt: string; blockedAt?: string; blockedReason?: string; companyName?: string;
+  roleTitle?: string; verificationStatus?: VerificationStatus; displayMode?: DisplayMode; referrerStats?: ReferrerStats;
+}
+export interface AdminStats {
+  users: Record<string, Record<string, number>>; opportunities: Record<string, number>; requests: Record<string, number>;
+  gmv: number; revenueCollected: number; commissionOutstanding: number; openReports: number; pendingVerifications: number;
+}

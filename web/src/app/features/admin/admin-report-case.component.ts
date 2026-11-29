@@ -1,0 +1,146 @@
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { Api } from '../../core/api.service';
+import { ReportAction, ReportCase } from '../../core/api.models';
+import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
+import { StatusBadgeComponent, Toast } from '../../shared/shared';
+
+/** One dispute, everything needed to decide (spec 7, 11): request, timeline, chat, proofs → action. */
+@Component({
+  selector: 'app-admin-report-case',
+  standalone: true,
+  imports: [FormsModule, RouterLink, TranslatePipe, StatusBadgeComponent],
+  styles: [`
+    .layout { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+    @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+    .msg { padding: .4rem .6rem; border-radius: 10px; background: #eef0f3; }
+    .msg.ref { background: var(--brand-soft); }
+  `],
+  template: `
+    <main class="container stack">
+      <a routerLink="/admin/reports" class="small">← {{ 'common.back' | t }}</a>
+      @if (c(); as k) {
+        <div class="row spread">
+          <div>
+            <h1>{{ 'report.reason.' + k.report.reason | t }}</h1>
+            <span class="muted small">{{ 'report.byRole' | t: { role: ('actor.' + k.report.reporterRole | t) } }} · {{ i18n.date(k.report.createdAt) }}</span>
+          </div>
+          <span class="badge" [attr.data-tone]="k.report.status === 'OPEN' ? 'bad' : 'muted'">{{ 'report.status.' + k.report.status | t }}</span>
+        </div>
+        @if (k.report.description) { <div class="notice user-text">{{ k.report.description }}</div> }
+        @if (k.report.attachmentFileIds.length) {
+          <div class="row small">
+            @for (f of k.report.attachmentFileIds; track f) { <button class="link" (click)="open(f)">📎 {{ 'chat.attachment' | t }} ↗</button> }
+          </div>
+        }
+
+        <div class="layout">
+          <div class="stack">
+            <section class="card stack">
+              <div class="row spread">
+                <a [routerLink]="['/requests', k.request.id]"><strong>{{ k.request.opportunity.title }}</strong></a>
+                <app-status [status]="k.request.status" />
+              </div>
+              <span class="small muted">{{ k.request.opportunity.companyName }} · {{ i18n.money(k.request.price) }}
+                @if (k.request.payoutMode) { · {{ 'payout.' + k.request.payoutMode | t }} }</span>
+              <div class="row small">
+                <a [routerLink]="['/admin/users', k.reporterId]">{{ 'admin.reporter' | t }} ↗</a>
+                <a [routerLink]="['/admin/users', k.reportedId]">{{ 'admin.reported' | t }} ↗</a>
+              </div>
+            </section>
+
+            <section class="card stack">
+              <h3>{{ 'req.timeline' | t }}</h3>
+              <ol class="timeline">
+                @for (h of k.history; track $index) {
+                  <li><strong>{{ 'status.' + h.toStatus | t }}</strong>
+                    <div class="muted small">{{ i18n.date(h.createdAt) }} · {{ 'actor.' + h.actorType | t }}</div>
+                    @if (h.reasonCode) { <div class="small">{{ i18n.has('reason.' + h.reasonCode) ? ('reason.' + h.reasonCode | t) : h.reasonCode }}</div> }
+                    @if (h.reasonText) { <div class="small user-text">{{ h.reasonText }}</div> }</li>
+                }
+              </ol>
+            </section>
+
+            <section class="card stack">
+              <h3>{{ 'proof.title' | t }}</h3>
+              @if (k.proofs.length === 0) { <p class="muted small">{{ 'proof.none' | t }}</p> }
+              @for (p of k.proofs; track p.id) {
+                <div class="row spread small">
+                  <span>{{ 'proof.type.' + p.type | t }} · {{ 'actor.' + p.uploadedByRole | t }} · {{ i18n.date(p.createdAt) }}</span>
+                  <button class="link" (click)="open(p.fileId)">{{ 'common.view' | t }} ↗</button>
+                </div>
+              }
+            </section>
+          </div>
+
+          <div class="stack">
+            <section class="card stack">
+              <h3>{{ 'chat.title' | t }}</h3>
+              @if (k.chat.length === 0) { <p class="muted small">{{ 'chat.empty' | t }}</p> }
+              @for (m of k.chat; track m.id) {
+                <div class="msg" [class.ref]="m.senderRole === 'REFERRER'">
+                  <div class="small muted">{{ 'actor.' + m.senderRole | t }} · {{ i18n.date(m.createdAt) }}</div>
+                  @if (m.body) { <div class="user-text">{{ m.body }}</div> }
+                  @if (m.attachmentFileId) { <button class="link small" (click)="open(m.attachmentFileId)">📎 {{ 'chat.attachment' | t }}</button> }
+                </div>
+              }
+            </section>
+
+            @if (k.report.status === 'OPEN') {
+              <section class="card stack">
+                <h3>{{ 'admin.decide' | t }}</h3>
+                @for (a of actions(); track a) {
+                  <label class="inline"><input type="radio" name="action" [value]="a" [(ngModel)]="action"> {{ 'admin.action.' + a | t }}</label>
+                }
+                <textarea [(ngModel)]="resolution" name="res" [placeholder]="'admin.resolutionNote' | t"></textarea>
+                <div><button [class.danger]="action.startsWith('BLOCK')" (click)="resolve()" [disabled]="!action || busy()">{{ 'admin.apply' | t }}</button></div>
+              </section>
+            } @else {
+              <section class="card"><span class="muted small">{{ k.report.resolution }}</span></section>
+            }
+          </div>
+        </div>
+      } @else {
+        <p class="muted">{{ 'common.loading' | t }}</p>
+      }
+    </main>`,
+})
+export class AdminReportCaseComponent implements OnInit {
+  id = input.required<string>();
+  private api = inject(Api);
+  private toast = inject(Toast);
+  private router = inject(Router);
+  i18n = inject(I18n);
+  c = signal<ReportCase | null>(null);
+  busy = signal(false);
+  action: ReportAction | '' = '';
+  resolution = '';
+
+  /** Interview-specific actions only make sense while the request sits at the interview step. */
+  actions = computed<ReportAction[]>(() => {
+    const k = this.c();
+    const base: ReportAction[] = ['DISMISS', 'BLOCK_REPORTED', 'BLOCK_REPORTER'];
+    if (!k) return base;
+    const s = k.request.status;
+    if (s === 'INTERVIEW_SCHEDULED') return [...base, 'CONFIRM_INTERVIEW', 'CLOSE_WITHOUT_PAYMENT'];
+    if (s === 'REFERRED') return [...base, 'CLOSE_WITHOUT_PAYMENT'];
+    return base;
+  });
+
+  ngOnInit() { this.api.adminReportCase(Number(this.id())).subscribe(k => this.c.set(k)); }
+
+  resolve() {
+    if (!this.action) return;
+    if (this.action.startsWith('BLOCK') && !confirm(this.i18n.t('admin.blockConfirm'))) return;
+    this.busy.set(true);
+    this.api.adminResolveReport(Number(this.id()), this.action, this.resolution.trim() || undefined).subscribe({
+      next: () => { this.toast.ok('✓'); this.router.navigateByUrl('/admin/reports'); },
+      error: e => { this.busy.set(false); this.toast.err(this.i18n.error(e)); },
+    });
+  }
+
+  open(fileId: number) {
+    this.api.downloadUrl(fileId).subscribe({ next: d => window.open(d.url, '_blank', 'noopener'), error: e => this.toast.err(this.i18n.error(e)) });
+  }
+}

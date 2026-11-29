@@ -1,0 +1,51 @@
+package com.insider.referral.request;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+import com.insider.referral.profile.ReferrerProfile;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "referral_requests")
+@Getter @Setter @NoArgsConstructor
+public class ReferralRequest {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private Long offerId;
+    private Long opportunityId;
+    private Long candidateId;
+    private Long referrerId;
+    private Long cvFileId;
+    private String linkedinUrl;
+    private String message;
+
+    @Enumerated(EnumType.STRING)
+    private RequestStatus status;
+
+    private boolean disputed;
+    private BigDecimal price;
+
+    /** Locked when the request is accepted (spec 8). */
+    @Enumerated(EnumType.STRING)
+    private ReferrerProfile.PayoutMode payoutMode;
+
+    private int pointsCharged;
+    private boolean pointsRefunded;
+
+    @Enumerated(EnumType.STRING)
+    private RejectionReason rejectionReason;
+
+    private Instant expiresAt;
+    /** Set when the referrer (not the candidate) reports the interview; candidate must confirm or dispute. */
+    private Instant interviewConfirmDeadline;
+    private Instant createdAt;
+    private Instant updatedAt;
+
+    @Version
+    private long version;
+}

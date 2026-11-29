@@ -1,0 +1,333 @@
+package com.insider.referral.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.insider.referral.file.StorageService;
+import com.insider.referral.payment.PaymentService;
+import com.insider.referral.user.SmsSender;
+
+/**
+ * Phases 5-7 end-to-end over HTTP on real PostgreSQL: chat + masking + attachments, proofs,
+ * Direct and Via-platform payments, commission dues (and the accept block when overdue),
+ * reports + admin resolution, blocking (blacklist, refunds, login refused) and ratings.
+ */
+@SpringBootTest(properties = {
+        "app.admin.email=admin@test.local",
+        "app.admin.password=admin-pass-123",
+        "app.jobs.expiry-delay=PT1H",
+        "app.jobs.interview-confirm-delay=PT1H"
+})
+@AutoConfigureMockMvc
+@Import(TestDatabase.class)
+class Phases5to7IntegrationTest {
+    private static final AtomicInteger SEQ = new AtomicInteger(500);
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired PaymentService paymentService;
+    @MockBean StorageService storage;
+    @MockBean SmsSender sms;
+
+    record User(String token, String email, String phone, String linkedin) {}
+
+    @Test
+    void chatPaymentsReportsBlockingRatings() throws Exception {
+        when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
+        String admin = login("admin@test.local", "admin-pass-123");
+
+        // Two referrers at one company: Direct payout and Via-platform payout.
+        User direct = verifiedReferrer(admin, "Globex", "DIRECT", "01099990001");
+        User platform = verifiedReferrer(admin, "Globex", "PLATFORM", null);
+        User cand = candidate();
+
+        long opp = body(post(direct.token, "/api/v1/opportunities", Map.of("title", "Data Engineer", "roleCategory", "DATA",
+                "jobLink", "https://globex.test/jobs/" + SEQ.incrementAndGet(), "price", 300, "capacity", 3))).get("id").asLong();
+        long offerDirect = offerOf(opp, 0);
+        post(platform.token, "/api/v1/opportunities/" + opp + "/offers", Map.of("price", 200, "capacity", 3)).andExpect(status().isCreated());
+
+        // ------------------------------------------------ phase 5: chat + proofs
+        long req = body(post(cand.token, "/api/v1/requests", Map.of("offerId", offerDirect))).get("id").asLong();
+        post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "hi"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHAT_CLOSED"));
+        post(direct.token, "/api/v1/requests/" + req + "/accept", Map.of()).andExpect(status().isOk());
+
+        post(direct.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "Apply on the site first, then tell me"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.senderRole").value("REFERRER"))
+                .andExpect(jsonPath("$.mine").value(true));
+        post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "Done! call me 010 1234 5678 or omar@x.com"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.body").value("Done! call me [hidden] or [hidden]"));
+        long attach = upload(cand.token, "CHAT_ATTACHMENT", "png");
+        post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("attachmentFileId", attach)).andExpect(status().isCreated());
+
+        JsonNode chat = body(get(direct.token, "/api/v1/requests/" + req + "/chat"));
+        assertThat(chat).hasSize(3);
+        assertThat(chat.get(1).get("mine").asBoolean()).isFalse();
+        assertThat(chat.get(1).get("body").asText()).isEqualTo("Done! call me [hidden] or [hidden]");   // stored masked
+        assertThat(chat.toString()).doesNotContain("omar@x.com").doesNotContain("senderId");
+        get(direct.token, "/api/v1/files/" + attach + "/download-url").andExpect(status().isOk());   // other party may open it
+        get(platform.token, "/api/v1/files/" + attach + "/download-url").andExpect(status().isForbidden());
+        get(platform.token, "/api/v1/requests/" + req + "/chat").andExpect(status().isNotFound());
+
+        long referralProof = upload(direct.token, "PROOF", "png");
+        post(direct.token, "/api/v1/requests/" + req + "/referred", Map.of("proofFileId", referralProof))
+                .andExpect(jsonPath("$.status").value("REFERRED"));
+        long atsEmail = upload(cand.token, "PROOF", "pdf");
+        post(cand.token, "/api/v1/requests/" + req + "/proofs", Map.of("type", "REFERRAL", "fileId", atsEmail)).andExpect(status().isCreated());
+        post(cand.token, "/api/v1/requests/" + req + "/proofs", Map.of("type", "INTERVIEW", "fileId", atsEmail))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PROOF_NOT_APPLICABLE"));
+        assertThat(body(get(cand.token, "/api/v1/requests/" + req + "/proofs"))).hasSize(2);
+        get(cand.token, "/api/v1/files/" + referralProof + "/download-url").andExpect(status().isOk());
+
+        // ------------------------------------------------ phase 6: Direct payment + commission
+        post(cand.token, "/api/v1/requests/" + req + "/interview", Map.of()).andExpect(jsonPath("$.status").value("INTERVIEW_SCHEDULED"));
+        JsonNode pay = body(get(cand.token, "/api/v1/requests/" + req + "/payment").andExpect(status().isOk()));
+        assertThat(pay.get("status").asText()).isEqualTo("DUE");
+        assertThat(pay.get("amount").decimalValue()).isEqualByComparingTo("300");
+        assertThat(pay.get("instructions").get("payTo").asText()).isEqualTo("01099990001");   // Direct: referrer's InstaPay
+        assertThat(pay.has("commissionAmount")).isFalse();                                     // candidate doesn't see the cut
+        JsonNode payRef = body(get(direct.token, "/api/v1/requests/" + req + "/payment"));
+        assertThat(payRef.get("referrerNet").decimalValue()).isEqualByComparingTo("240");      // 300 - 20%
+        assertThat(payRef.has("instructions")).isFalse();
+
+        post(direct.token, "/api/v1/requests/" + req + "/payment/remind", Map.of()).andExpect(status().isOk());
+        post(direct.token, "/api/v1/requests/" + req + "/payment/remind", Map.of())
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REMINDED_RECENTLY"));
+
+        long transfer = upload(cand.token, "PROOF", "png");
+        post(cand.token, "/api/v1/requests/" + req + "/payment/mark-paid", Map.of("fileId", transfer))
+                .andExpect(jsonPath("$.status").value("MARKED_PAID"));
+        post(direct.token, "/api/v1/requests/" + req + "/payment/confirm", Map.of()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        get(cand.token, "/api/v1/requests/" + req).andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        JsonNode dues = body(get(direct.token, "/api/v1/referrer/commissions"));
+        assertThat(dues.get(0).get("amount").decimalValue()).isEqualByComparingTo("60");
+        long dueId = dues.get(0).get("id").asLong();
+
+        // Overdue commission blocks accepting (due date pushed into the past via the config).
+        put(admin, "/api/v1/admin/settings", Map.of("payment.commissionOverdueDays", "0")).andExpect(status().isOk());
+        long opp2 = body(post(direct.token, "/api/v1/opportunities", Map.of("title", "ML Engineer", "roleCategory", "DATA",
+                "jobLink", "https://globex.test/jobs/" + SEQ.incrementAndGet(), "capacity", 3))).get("id").asLong();
+        User cand2 = candidate();
+        long req2 = body(post(cand2.token, "/api/v1/requests", Map.of("offerId", offerOf(opp2, 0)))).get("id").asLong();
+        jdbcBackdateCommission(admin, dueId);
+        post(direct.token, "/api/v1/requests/" + req2 + "/accept", Map.of())
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMISSION_OVERDUE"));
+        long commissionProof = upload(direct.token, "PROOF", "png");
+        post(direct.token, "/api/v1/referrer/commissions/" + dueId + "/proof", Map.of("fileId", commissionProof))
+                .andExpect(jsonPath("$.status").value("PROOF_UPLOADED"));
+        post(admin, "/api/v1/admin/commissions/" + dueId + "/confirm", Map.of()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        // The referrer's commission transfer stays between referrer and platform (could de-anonymize them).
+        assertThat(body(get(cand.token, "/api/v1/requests/" + req + "/proofs")).toString()).doesNotContain("COMMISSION");
+        assertThat(body(get(direct.token, "/api/v1/requests/" + req + "/proofs")).toString()).contains("COMMISSION");
+        get(cand.token, "/api/v1/files/" + commissionProof + "/download-url").andExpect(status().isForbidden());
+        post(direct.token, "/api/v1/requests/" + req2 + "/accept", Map.of()).andExpect(jsonPath("$.status").value("ACCEPTED"));
+        put(admin, "/api/v1/admin/settings", Map.of("payment.commissionOverdueDays", "7")).andExpect(status().isOk());
+
+        // ------------------------------------------------ ratings
+        post(cand.token, "/api/v1/requests/" + req + "/rating", Map.of("stars", 5, "comment", "Honest review, fast"))
+                .andExpect(status().isCreated());
+        post(cand.token, "/api/v1/requests/" + req + "/rating", Map.of("stars", 4))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ALREADY_RATED"));
+        JsonNode cards = body(get(null, "/api/v1/opportunities/" + opp + "/offers"));
+        boolean rated = false;
+        for (JsonNode c : cards) if (c.get("referrer").get("stats").path("averageRating").asDouble() == 5.0) rated = true;
+        assertThat(rated).isTrue();
+
+        // ------------------------------------------------ phase 6: Via-platform payment + payout
+        User cand3 = candidate();
+        long offerPlatform = offerOf(opp, 1);
+        long req3 = body(post(cand3.token, "/api/v1/requests", Map.of("offerId", offerPlatform))).get("id").asLong();
+        post(platform.token, "/api/v1/requests/" + req3 + "/accept", Map.of()).andExpect(jsonPath("$.payoutMode").value("PLATFORM"));
+        post(platform.token, "/api/v1/requests/" + req3 + "/referred", Map.of()).andExpect(status().isOk());
+        // Referrer claims the interview; the candidate disputes it -> report case for admin.
+        post(platform.token, "/api/v1/requests/" + req3 + "/interview", Map.of()).andExpect(status().isOk());
+        get(cand3.token, "/api/v1/requests/" + req3 + "/payment").andExpect(status().isNotFound());   // not due until confirmed
+        long dispute = body(post(cand3.token, "/api/v1/requests/" + req3 + "/interview/dispute", Map.of("description", "No interview yet"))
+                .andExpect(status().isCreated())).get("id").asLong();
+        get(cand3.token, "/api/v1/requests/" + req3).andExpect(jsonPath("$.disputed").value(true));
+        JsonNode caseFile = body(get(admin, "/api/v1/admin/reports/" + dispute));
+        assertThat(caseFile.get("history")).isNotEmpty();
+        post(admin, "/api/v1/admin/reports/" + dispute + "/resolve", Map.of("action", "CONFIRM_INTERVIEW", "resolution", "HR confirmed by email"))
+                .andExpect(jsonPath("$.status").value("ACTION_TAKEN"));
+        get(cand3.token, "/api/v1/requests/" + req3).andExpect(jsonPath("$.disputed").value(false));
+
+        JsonNode pay3 = body(get(cand3.token, "/api/v1/requests/" + req3 + "/payment"));
+        assertThat(pay3.get("mode").asText()).isEqualTo("PLATFORM");
+        assertThat(pay3.get("instructions").get("payTo").asText()).isNotEqualTo("01099990001");
+        post(platform.token, "/api/v1/requests/" + req3 + "/payment/confirm", Map.of()).andExpect(status().isForbidden());
+        post(cand3.token, "/api/v1/requests/" + req3 + "/payment/mark-paid", Map.of("fileId", upload(cand3.token, "PROOF", "png")))
+                .andExpect(status().isOk());
+        long paymentId = pay3.get("id").asLong();
+        assertThat(body(get(admin, "/api/v1/admin/payments?status=MARKED_PAID&mode=PLATFORM")).toString()).contains("\"id\":" + paymentId);
+        post(admin, "/api/v1/admin/payments/" + paymentId + "/confirm", Map.of()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        post(admin, "/api/v1/admin/payments/" + paymentId + "/payout", Map.of("reference", "IPN-778899"))
+                .andExpect(jsonPath("$.status").value("PAYOUT_SENT")).andExpect(jsonPath("$.referrerNet").value(150.0));
+        get(platform.token, "/api/v1/requests/" + req3).andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        // ------------------------------------------------ phase 7: report + block
+        User cand4 = candidate();
+        long req4 = body(post(cand4.token, "/api/v1/requests", Map.of("offerId", offerPlatform))).get("id").asLong();
+        post(platform.token, "/api/v1/requests/" + req4 + "/reports", Map.of("reason", "ABUSE", "description", "x"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REPORT_NOT_APPLICABLE"));
+        post(platform.token, "/api/v1/requests/" + req4 + "/accept", Map.of()).andExpect(status().isOk());
+        long reportId = body(post(platform.token, "/api/v1/requests/" + req4 + "/reports",
+                Map.of("reason", "ABUSE", "description", "Insulting messages", "attachmentFileIds", List.of(upload(platform.token, "PROOF", "png"))))
+                .andExpect(status().isCreated())).get("id").asLong();
+        assertThat(body(get(admin, "/api/v1/admin/reports")).toString()).contains("\"id\":" + reportId);
+        post(cand4.token, "/api/v1/admin/reports/" + reportId + "/resolve", Map.of("action", "DISMISS")).andExpect(status().isForbidden());
+
+        // Also give cand4 a pending request elsewhere so the block has something to cancel.
+        long req5 = body(post(cand4.token, "/api/v1/requests", Map.of("offerId", offerOf(opp2, 0)))).get("id").asLong();
+        post(admin, "/api/v1/admin/reports/" + reportId + "/resolve", Map.of("action", "BLOCK_REPORTED", "resolution", "Abuse confirmed"))
+                .andExpect(status().isOk());
+
+        get(cand4.token, "/api/v1/me").andExpect(status().isUnauthorized());                 // access cut immediately
+        login(cand4.email, "password123", 403);                                               // ACCOUNT_BLOCKED
+        get(platform.token, "/api/v1/requests/" + req4).andExpect(jsonPath("$.status").value("CANCELLED"));
+        get(direct.token, "/api/v1/requests/" + req5).andExpect(jsonPath("$.status").value("CANCELLED"));
+        post(null, "/api/v1/auth/register", Map.of("email", "again" + SEQ.incrementAndGet() + "@test.local", "password", "password123",
+                "role", "CANDIDATE", "fullName", "Again", "phone", cand4.phone, "linkedinUrl", "linkedin.com/in/fresh-" + SEQ.get()))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("BLACKLISTED"));
+
+        long cand4Id = body(get(admin, "/api/v1/admin/users?q=" + cand4.email)).get("content").get(0).get("id").asLong();
+        post(admin, "/api/v1/admin/users/" + cand4Id + "/unblock", Map.of()).andExpect(jsonPath("$.status").value("ACTIVE"));
+        login(cand4.email, "password123", 200);
+
+        // Blocking a referrer closes their open offers and refunds pending candidates.
+        User cand6 = candidate();
+        long req6 = body(post(cand6.token, "/api/v1/requests", Map.of("offerId", offerPlatform))).get("id").asLong();
+        get(cand6.token, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(9));
+        long platformId = body(get(admin, "/api/v1/admin/users?q=" + platform.email)).get("content").get(0).get("id").asLong();
+        post(admin, "/api/v1/admin/users/" + platformId + "/block", Map.of("reason", "Did not refer")).andExpect(jsonPath("$.status").value("BLOCKED"));
+        get(cand6.token, "/api/v1/requests/" + req6).andExpect(jsonPath("$.status").value("OPPORTUNITY_DELETED"));
+        get(cand6.token, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(10));
+
+        // ------------------------------------------------ admin stats
+        JsonNode stats = body(get(admin, "/api/v1/admin/stats").andExpect(status().isOk()));
+        assertThat(stats.get("gmv").decimalValue()).isGreaterThanOrEqualTo(new java.math.BigDecimal("500"));
+        assertThat(stats.get("revenueCollected").decimalValue()).isGreaterThanOrEqualTo(new java.math.BigDecimal("110")); // 60 + 50
+        assertThat(stats.get("requests").get("COMPLETED").asLong()).isGreaterThanOrEqualTo(2);
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    @Autowired javax.sql.DataSource dataSource;
+
+    private void jdbcBackdateCommission(String adminIgnored, long id) throws Exception {
+        try (var c = dataSource.getConnection(); var st = c.prepareStatement("update commission_dues set due_at = now() - interval '1 day' where id = ?")) {
+            st.setLong(1, id);
+            st.executeUpdate();
+        }
+    }
+
+    private User verifiedReferrer(String admin, String company, String payout, String instapay) throws Exception {
+        User u = register("REFERRER");
+        post(u.token, "/api/v1/referrer/verification", Map.of("companyName", company, "roleTitle", "Engineer")).andExpect(status().isCreated());
+        JsonNode queue = body(get(admin, "/api/v1/admin/verifications"));
+        for (JsonNode v : queue) {
+            if (v.get("email").asText().equals(u.email)) post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of());
+        }
+        Map<String, Object> profile = new java.util.HashMap<>(Map.of("displayMode", "ANONYMOUS", "payoutMode", payout));
+        if (instapay != null) profile.put("instapayNumber", instapay);
+        put(u.token, "/api/v1/referrer/profile", profile).andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
+        return u;
+    }
+
+    private User candidate() throws Exception {
+        User u = register("CANDIDATE");
+        long cv = upload(u.token, "CV", "pdf");
+        put(u.token, "/api/v1/candidate/profile", Map.of("defaultCvFileId", cv)).andExpect(status().isOk());
+        return u;
+    }
+
+    private User register(String role) throws Exception {
+        int n = SEQ.incrementAndGet();
+        String email = role.toLowerCase() + n + "@p57.test";
+        String phone = "0111" + String.format("%07d", n);
+        String linkedin = "linkedin.com/in/p57-" + n;
+        String token = body(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", role,
+                "fullName", role + " " + n, "phone", phone, "linkedinUrl", linkedin)).andExpect(status().isCreated()))
+                .get("accessToken").asText();
+        post(token, "/api/v1/auth/phone/otp", Map.of()).andExpect(status().isAccepted());
+        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
+        verify(sms, atLeastOnce()).send(eq("+20" + phone.substring(1)), text.capture());
+        Matcher m = Pattern.compile("(\\d{6})").matcher(text.getValue());
+        assertThat(m.find()).isTrue();
+        post(token, "/api/v1/auth/phone/verify", Map.of("code", m.group(1))).andExpect(status().isOk());
+        return new User(token, email, phone, linkedin);
+    }
+
+    private long offerOf(long opportunityId, int index) throws Exception {
+        JsonNode cards = body(get(null, "/api/v1/opportunities/" + opportunityId + "/offers"));
+        // cards are sorted by price; pick by creation order instead via offerId
+        long[] ids = new long[cards.size()];
+        for (int i = 0; i < cards.size(); i++) ids[i] = cards.get(i).get("offerId").asLong();
+        java.util.Arrays.sort(ids);
+        return ids[index];
+    }
+
+    private long upload(String token, String purpose, String kind) throws Exception {
+        byte[] bytes = kind.equals("pdf") ? "%PDF-1.4 test".getBytes(StandardCharsets.US_ASCII)
+                : new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+        MockMultipartFile file = new MockMultipartFile("file", "f." + kind, kind.equals("pdf") ? "application/pdf" : "image/png", bytes);
+        return body(mvc.perform(multipart("/api/v1/files").file(file).param("purpose", purpose)
+                .header("Authorization", "Bearer " + token)).andExpect(status().isCreated())).get("id").asLong();
+    }
+
+    private String login(String email, String password) throws Exception {
+        return body(post(null, "/api/v1/auth/login", Map.of("email", email, "password", password)).andExpect(status().isOk()))
+                .get("accessToken").asText();
+    }
+
+    private void login(String email, String password, int expected) throws Exception {
+        post(null, "/api/v1/auth/login", Map.of("email", email, "password", password)).andExpect(status().is(expected));
+    }
+
+    private ResultActions post(String token, String url, Object body) throws Exception {
+        return mvc.perform(auth(MockMvcRequestBuilders.post(url), token).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)));
+    }
+
+    private ResultActions put(String token, String url, Object body) throws Exception {
+        return mvc.perform(auth(MockMvcRequestBuilders.put(url), token).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)));
+    }
+
+    private ResultActions get(String token, String url) throws Exception {
+        return mvc.perform(auth(MockMvcRequestBuilders.get(url), token));
+    }
+
+    private static MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder b, String token) {
+        return token == null ? b : b.header("Authorization", "Bearer " + token);
+    }
+
+    private JsonNode body(ResultActions r) throws Exception {
+        return json.readTree(r.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+}

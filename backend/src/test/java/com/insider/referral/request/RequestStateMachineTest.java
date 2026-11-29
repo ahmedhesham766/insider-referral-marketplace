@@ -1,0 +1,125 @@
+package com.insider.referral.request;
+
+import static com.insider.referral.request.ActorType.*;
+import static com.insider.referral.request.RequestEvent.*;
+import static com.insider.referral.request.RequestStatus.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.EnumSet;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import com.insider.referral.common.ApiException;
+
+class RequestStateMachineTest {
+
+    @ParameterizedTest(name = "{0} --{1}/{2}--> {3}")
+    @CsvSource({
+            "REQUESTED, OPEN, REFERRER, UNDER_REVIEW",
+            "REQUESTED, EXPIRE, SYSTEM, EXPIRED",
+            "REQUESTED, CLEAR, REFERRER, CLOSED_BY_REFERRER",
+            "REQUESTED, DELETE_OPPORTUNITY, REFERRER, OPPORTUNITY_DELETED",
+            "UNDER_REVIEW, ACCEPT, REFERRER, ACCEPTED",
+            "UNDER_REVIEW, REJECT, REFERRER, REJECTED",
+            "UNDER_REVIEW, EXPIRE, SYSTEM, EXPIRED",
+            "UNDER_REVIEW, CLEAR, REFERRER, CLOSED_BY_REFERRER",
+            "UNDER_REVIEW, DELETE_OPPORTUNITY, ADMIN, OPPORTUNITY_DELETED",
+            "ACCEPTED, MARK_REFERRED, REFERRER, REFERRED",
+            "ACCEPTED, EXPIRE, SYSTEM, EXPIRED",
+            "ACCEPTED, CLEAR, REFERRER, CLOSED_BY_REFERRER",
+            "ACCEPTED, DELETE_OPPORTUNITY, SYSTEM, OPPORTUNITY_DELETED",
+            "REFERRED, MARK_INTERVIEW, CANDIDATE, INTERVIEW_SCHEDULED",
+            "REFERRED, MARK_INTERVIEW, REFERRER, INTERVIEW_SCHEDULED",
+            "REFERRED, MARK_NOT_SELECTED, CANDIDATE, NOT_SELECTED",
+            "INTERVIEW_SCHEDULED, CONFIRM_PAYMENT, REFERRER, PAID",
+            "INTERVIEW_SCHEDULED, CONFIRM_PAYMENT, ADMIN, PAID",
+            "PAID, COMPLETE, SYSTEM, COMPLETED",
+            "INTERVIEW_SCHEDULED, MARK_NOT_SELECTED, ADMIN, NOT_SELECTED",
+            "REQUESTED, CANCEL, ADMIN, CANCELLED",
+            "ACCEPTED, CANCEL, SYSTEM, CANCELLED",
+    })
+    void allowedTransitions(RequestStatus from, RequestEvent event, ActorType actor, RequestStatus to) {
+        assertThat(RequestStateMachine.next(from, event, actor)).isEqualTo(to);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RequestStatus.class, names = {"REJECTED", "EXPIRED", "CLOSED_BY_REFERRER", "OPPORTUNITY_DELETED", "NOT_SELECTED", "COMPLETED", "CANCELLED"})
+    void terminalStatesAcceptNoEventFromAnyActor(RequestStatus terminal) {
+        assertThat(terminal.isTerminal()).isTrue();
+        for (RequestEvent e : RequestEvent.values()) {
+            for (ActorType a : ActorType.values()) {
+                assertThat(RequestStateMachine.canApply(terminal, e, a)).as("%s %s %s", terminal, e, a).isFalse();
+            }
+        }
+    }
+
+    @Test
+    void referredAndLaterAreUntouchedByClearDeleteOrExpiry() {
+        for (RequestStatus s : EnumSet.of(REFERRED, INTERVIEW_SCHEDULED, PAID)) {
+            for (RequestEvent e : EnumSet.of(CLEAR, DELETE_OPPORTUNITY, EXPIRE, CANCEL)) {
+                for (ActorType a : ActorType.values()) {
+                    assertThat(RequestStateMachine.canApply(s, e, a)).as("%s %s %s", s, e, a).isFalse();
+                }
+            }
+        }
+    }
+
+    @Test
+    void candidateCannotDriveReferrerSteps() {
+        assertForbidden(UNDER_REVIEW, ACCEPT, CANDIDATE);
+        assertForbidden(UNDER_REVIEW, REJECT, CANDIDATE);
+        assertForbidden(ACCEPTED, MARK_REFERRED, CANDIDATE);
+        assertForbidden(REQUESTED, OPEN, CANDIDATE);
+        assertForbidden(INTERVIEW_SCHEDULED, CONFIRM_PAYMENT, CANDIDATE);
+    }
+
+    @Test
+    void onlySystemExpires() {
+        assertForbidden(REQUESTED, EXPIRE, REFERRER);
+        assertForbidden(REQUESTED, EXPIRE, CANDIDATE);
+        assertForbidden(REQUESTED, EXPIRE, ADMIN);
+    }
+
+    @Test
+    void referrerCannotDeclareNotSelected() {
+        assertForbidden(REFERRED, MARK_NOT_SELECTED, REFERRER);
+        assertForbidden(INTERVIEW_SCHEDULED, MARK_NOT_SELECTED, CANDIDATE);
+        assertForbidden(REQUESTED, CANCEL, REFERRER);
+    }
+
+    @Test
+    void cannotSkipSteps() {
+        assertInvalid(REQUESTED, ACCEPT);          // must be opened first (service auto-opens)
+        assertInvalid(REQUESTED, MARK_REFERRED);
+        assertInvalid(UNDER_REVIEW, MARK_REFERRED);
+        assertInvalid(ACCEPTED, MARK_INTERVIEW);
+        assertInvalid(REFERRED, CONFIRM_PAYMENT);
+        assertInvalid(INTERVIEW_SCHEDULED, COMPLETE);
+    }
+
+    @Test
+    void statusSetsAreConsistent() {
+        assertThat(RequestStatus.ACTIVE).doesNotContainAnyElementsOf(RequestStatus.TERMINAL);
+        assertThat(RequestStatus.TERMINAL).containsAll(RequestStatus.NOT_CANDIDATES_FAULT);
+        assertThat(RequestStatus.ACTIVE).containsAll(RequestStatus.PRE_REFERRAL);
+        assertThat(RequestStatus.ACTIVE.size() + RequestStatus.TERMINAL.size()).isEqualTo(RequestStatus.values().length);
+    }
+
+    private static void assertForbidden(RequestStatus from, RequestEvent e, ActorType a) {
+        assertThatThrownBy(() -> RequestStateMachine.next(from, e, a))
+                .isInstanceOf(ApiException.class)
+                .extracting("code").isEqualTo("ACTOR_NOT_ALLOWED");
+    }
+
+    private static void assertInvalid(RequestStatus from, RequestEvent e) {
+        for (ActorType a : ActorType.values()) {
+            assertThatThrownBy(() -> RequestStateMachine.next(from, e, a))
+                    .isInstanceOf(ApiException.class)
+                    .extracting("code").isEqualTo("INVALID_TRANSITION");
+        }
+    }
+}

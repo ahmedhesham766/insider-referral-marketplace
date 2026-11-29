@@ -1,0 +1,495 @@
+package com.insider.referral.request;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.insider.referral.common.ApiException;
+import com.insider.referral.common.RateLimiter;
+import com.insider.referral.file.FileService;
+import com.insider.referral.file.StoredFile;
+import com.insider.referral.notification.NotificationService;
+import com.insider.referral.notification.NotificationType;
+import com.insider.referral.opportunity.Opportunity;
+import com.insider.referral.opportunity.OpportunityRepository;
+import com.insider.referral.opportunity.ReferrerOffer;
+import com.insider.referral.opportunity.ReferrerOfferRepository;
+import com.insider.referral.profile.CandidateProfile;
+import com.insider.referral.profile.CandidateProfileRepository;
+import com.insider.referral.profile.Guards;
+import com.insider.referral.profile.ReferrerProfile;
+import com.insider.referral.profile.ReferrerProfileRepository;
+import com.insider.referral.request.RequestDtos.*;
+import com.insider.referral.settings.SettingKey;
+import com.insider.referral.settings.SettingsService;
+import com.insider.referral.user.Normalizers;
+import com.insider.referral.user.User;
+
+/**
+ * Referral request lifecycle (spec 6). All transitions go through {@link #apply}, which consults
+ * {@link RequestStateMachine}, checks the actor owns the request, writes history, refunds points
+ * and notifies the other party.
+ */
+@Service
+public class ReferralRequestService {
+
+    /** Who is acting. {@code userId} is null for SYSTEM. */
+    public record Actor(ActorType type, Long userId) {
+        public static final Actor SYSTEM = new Actor(ActorType.SYSTEM, null);
+        public static Actor candidate(Long id) { return new Actor(ActorType.CANDIDATE, id); }
+        public static Actor referrer(Long id) { return new Actor(ActorType.REFERRER, id); }
+        public static Actor admin(Long id) { return new Actor(ActorType.ADMIN, id); }
+    }
+
+    public static final String REASON_CAPACITY_REACHED = "CAPACITY_REACHED";
+    public static final String REASON_NO_RESPONSE = "NO_RESPONSE";
+    public static final String REASON_OFFER_DELETED = "OFFER_DELETED";
+    public static final String REASON_OPPORTUNITY_DELETED = "OPPORTUNITY_DELETED";
+
+    private final ReferralRequestRepository requests;
+    private final RequestStatusHistoryRepository history;
+    private final ReferrerOfferRepository offers;
+    private final OpportunityRepository opportunities;
+    private final CandidateProfileRepository candidates;
+    private final ReferrerProfileRepository referrers;
+    private final PointsService points;
+    private final FileService files;
+    private final NotificationService notifications;
+    private final SettingsService settings;
+    private final Guards guards;
+    private final RateLimiter rateLimiter;
+    private final Clock clock;
+    private final ProofService proofs;
+    private final CommissionGate commissionGate;
+    private final ApplicationEventPublisher events;
+
+    /** Published when payment becomes due (spec 6.7); the payment module creates the payment record. */
+    public record PaymentDueEvent(Long requestId) {}
+
+    /** Implemented by the payment module: referrers with overdue commission can't accept (spec 8). */
+    public interface CommissionGate {
+        boolean hasOverdueCommission(Long referrerId);
+    }
+
+    public ReferralRequestService(ReferralRequestRepository requests, RequestStatusHistoryRepository history,
+                                  ReferrerOfferRepository offers, OpportunityRepository opportunities,
+                                  CandidateProfileRepository candidates, ReferrerProfileRepository referrers,
+                                  PointsService points, FileService files, NotificationService notifications,
+                                  SettingsService settings, Guards guards, RateLimiter rateLimiter, Clock clock,
+                                  ProofService proofs, CommissionGate commissionGate, ApplicationEventPublisher events) {
+        this.proofs = proofs;
+        this.commissionGate = commissionGate;
+        this.events = events;
+        this.requests = requests;
+        this.history = history;
+        this.offers = offers;
+        this.opportunities = opportunities;
+        this.candidates = candidates;
+        this.referrers = referrers;
+        this.points = points;
+        this.files = files;
+        this.notifications = notifications;
+        this.settings = settings;
+        this.guards = guards;
+        this.rateLimiter = rateLimiter;
+        this.clock = clock;
+    }
+
+    // ------------------------------------------------------------------ create
+
+    @Transactional
+    public ReferralRequest create(Long candidateId, CreateRequest body) {
+        rateLimiter.check("request-create:" + candidateId, 20, Duration.ofHours(1));
+        User candidate = guards.requireCandidate(candidateId);
+
+        ReferrerOffer offer = offers.findById(body.offerId()).orElseThrow(() -> ApiException.notFound("Offer"));
+        if (offer.getStatus() != ReferrerOffer.Status.OPEN) {
+            throw ApiException.conflict("OFFER_CLOSED", "This referrer is not accepting new requests");
+        }
+        Opportunity opp = opportunities.findById(offer.getOpportunityId()).orElseThrow(() -> ApiException.notFound("Opportunity"));
+        if (opp.getStatus() != Opportunity.Status.OPEN) throw ApiException.conflict("OPPORTUNITY_CLOSED", "Opportunity is closed");
+        ReferrerProfile referrer = referrers.findById(offer.getReferrerId()).orElseThrow();
+        if (!referrer.isVerified()) throw ApiException.conflict("OFFER_CLOSED", "This referrer is not accepting new requests");
+
+        checkReRequestRules(candidateId, opp.getId(), offer.getId());
+
+        Long cvFileId = body.cvFileId();
+        if (cvFileId != null) {
+            files.requireOwned(cvFileId, candidateId, StoredFile.Purpose.CV);
+        } else {
+            cvFileId = candidates.findById(candidateId).map(CandidateProfile::getDefaultCvFileId)
+                    .orElseThrow(() -> ApiException.badRequest("CV_REQUIRED", "Upload a CV first"));
+        }
+        String linkedin = body.linkedinUrl() == null || body.linkedinUrl().isBlank()
+                ? candidate.getLinkedinUrl() : Normalizers.linkedin(body.linkedinUrl());
+
+        Instant now = Instant.now(clock);
+        ReferralRequest r = new ReferralRequest();
+        r.setOfferId(offer.getId());
+        r.setOpportunityId(opp.getId());
+        r.setCandidateId(candidateId);
+        r.setReferrerId(offer.getReferrerId());
+        r.setCvFileId(cvFileId);
+        r.setLinkedinUrl(linkedin);
+        r.setMessage(body.message());
+        r.setPrice(offer.getPrice());
+        r.setStatus(RequestStatus.REQUESTED);
+        r.setExpiresAt(deadlineFor(RequestStatus.REQUESTED, now));
+        r.setCreatedAt(now);
+        r.setUpdatedAt(now);
+        r.setPointsCharged(points.charge(candidateId));
+        requests.saveAndFlush(r); // flush so the partial unique index catches a racing duplicate here
+
+        recordHistory(r, null, RequestStatus.REQUESTED, Actor.candidate(candidateId), null, null);
+        notifications.notify(r.getReferrerId(), NotificationType.NEW_REQUEST,
+                Map.of("requestId", r.getId(), "opportunityTitle", opp.getTitle(), "link", "/requests/" + r.getId()));
+        return r;
+    }
+
+    /**
+     * Spec 6.1: one active request per opportunity; a new one only after the previous ended for
+     * reasons that aren't the candidate's fault, and then to a different referrer.
+     */
+    void checkReRequestRules(Long candidateId, Long opportunityId, Long offerId) {
+        boolean allowAfterRejection = settings.getBool(SettingKey.ALLOW_REREQUEST_AFTER_REJECTION);
+        for (ReferralRequest prev : requests.findByCandidateIdAndOpportunityId(candidateId, opportunityId)) {
+            RequestStatus s = prev.getStatus();
+            if (!s.isTerminal()) {
+                throw ApiException.conflict("ACTIVE_REQUEST_EXISTS", "You already have an active request for this opportunity");
+            }
+            if (s == RequestStatus.REJECTED && !allowAfterRejection) {
+                throw ApiException.conflict("REREQUEST_NOT_ALLOWED", "You can't request this opportunity again after a rejection");
+            }
+            if (s == RequestStatus.NOT_SELECTED || s == RequestStatus.COMPLETED) {
+                throw ApiException.conflict("ALREADY_PROCESSED", "You were already referred for this opportunity");
+            }
+            if (prev.getOfferId().equals(offerId)) {
+                throw ApiException.conflict("PICK_ANOTHER_REFERRER", "Pick a different referrer for this opportunity");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ referrer actions
+
+    @Transactional
+    public ReferralRequest open(Long referrerId, Long requestId) {
+        guards.requireVerifiedReferrer(referrerId);
+        ReferralRequest r = lockOwned(requestId, Actor.referrer(referrerId));
+        if (r.getStatus() == RequestStatus.REQUESTED) apply(r, RequestEvent.OPEN, Actor.referrer(referrerId), null, null);
+        return r;
+    }
+
+    @Transactional
+    public ReferralRequest accept(Long referrerId, Long requestId) {
+        ReferrerProfile profile = guards.requireVerifiedReferrer(referrerId);
+        Actor actor = Actor.referrer(referrerId);
+        ReferralRequest r = lockOwned(requestId, actor);
+        ReferrerOffer offer = offers.findForUpdate(r.getOfferId()).orElseThrow();
+        if (offer.getAcceptedCount() >= offer.getCapacity()) {
+            throw ApiException.conflict("OFFER_FULL", "You reached the capacity of this offer");
+        }
+        if (commissionGate.hasOverdueCommission(referrerId)) {
+            throw ApiException.conflict("COMMISSION_OVERDUE", "Settle your overdue commission before accepting new requests");
+        }
+        if (r.getStatus() == RequestStatus.REQUESTED) apply(r, RequestEvent.OPEN, actor, null, null);
+        apply(r, RequestEvent.ACCEPT, actor, null, null);
+        r.setPayoutMode(profile.getPayoutMode());
+        offer.setAcceptedCount(offer.getAcceptedCount() + 1);
+        offer.syncCapacityStatus();
+        return r;
+    }
+
+    @Transactional
+    public ReferralRequest reject(Long referrerId, Long requestId, RejectRequest body) {
+        guards.requireVerifiedReferrer(referrerId);
+        if (body.reason().textRequired() && (body.feedback() == null || body.feedback().isBlank())) {
+            throw ApiException.badRequest("FEEDBACK_REQUIRED", "Please explain the reason");
+        }
+        Actor actor = Actor.referrer(referrerId);
+        ReferralRequest r = lockOwned(requestId, actor);
+        if (r.getStatus() == RequestStatus.REQUESTED) apply(r, RequestEvent.OPEN, actor, null, null);
+        r.setRejectionReason(body.reason());
+        apply(r, RequestEvent.REJECT, actor, body.reason().name(), body.feedback());
+        return r;
+    }
+
+    /** "Sent to HR", optionally with a proof (e.g. screenshot of the referral submission). */
+    @Transactional
+    public ReferralRequest markReferred(Long referrerId, Long requestId, Long proofFileId) {
+        guards.requireVerifiedReferrer(referrerId);
+        Actor actor = Actor.referrer(referrerId);
+        ReferralRequest r = lockOwned(requestId, actor);
+        apply(r, RequestEvent.MARK_REFERRED, actor, null, null);
+        if (proofFileId != null) proofs.record(r, referrerId, Proof.Type.REFERRAL, proofFileId);
+        return r;
+    }
+
+    public ReferralRequest markReferred(Long referrerId, Long requestId) { return markReferred(referrerId, requestId, null); }
+
+    // ------------------------------------------------------------------ either side
+
+    /**
+     * Spec 6.7: candidate says "I got an interview, I'll pay" (confirmed at once), or the referrer
+     * says so and the candidate has N days to confirm or dispute (silence = confirmed).
+     */
+    @Transactional
+    public ReferralRequest markInterview(Actor actor, Long requestId) {
+        ReferralRequest r = lockOwned(requestId, actor);
+        apply(r, RequestEvent.MARK_INTERVIEW, actor, null, null);
+        if (actor.type() == ActorType.REFERRER) {
+            r.setInterviewConfirmDeadline(Instant.now(clock).plus(Duration.ofDays(settings.getInt(SettingKey.INTERVIEW_CONFIRM_DAYS))));
+        } else {
+            notifyPaymentDue(r);
+        }
+        return r;
+    }
+
+    @Transactional
+    public ReferralRequest confirmInterview(Long candidateId, Long requestId) {
+        ReferralRequest r = lockOwned(requestId, Actor.candidate(candidateId));
+        if (r.getStatus() != RequestStatus.INTERVIEW_SCHEDULED || r.getInterviewConfirmDeadline() == null) {
+            throw ApiException.conflict("NOTHING_TO_CONFIRM", "There is no interview waiting for your confirmation");
+        }
+        r.setInterviewConfirmDeadline(null);
+        recordHistory(r, r.getStatus(), r.getStatus(), Actor.candidate(candidateId), "INTERVIEW_CONFIRMED", null);
+        notifyPaymentDue(r);
+        return r;
+    }
+
+    @Transactional
+    public ReferralRequest markNotSelected(Long candidateId, Long requestId, String note) {
+        Actor actor = Actor.candidate(candidateId);
+        ReferralRequest r = lockOwned(requestId, actor);
+        apply(r, RequestEvent.MARK_NOT_SELECTED, actor, "HR_REJECTED_OR_NO_REPLY", note);
+        return r;
+    }
+
+    // ------------------------------------------------------------------ bulk / system
+
+    /**
+     * Spec 6.4 CLEAR: "I'm done". Closes REQUESTED/UNDER_REVIEW (and, if configured, ACCEPTED)
+     * requests with a neutral reason, refunds points, and closes the offer. REFERRED+ untouched.
+     */
+    @Transactional
+    public ClearResult clearOffer(Long referrerId, Long offerId) {
+        ReferrerOffer offer = offers.findForUpdate(offerId).orElseThrow(() -> ApiException.notFound("Offer"));
+        if (!offer.getReferrerId().equals(referrerId)) throw ApiException.forbidden("Not your offer");
+        if (offer.getStatus() == ReferrerOffer.Status.DELETED || offer.getStatus() == ReferrerOffer.Status.CLEARED) {
+            throw ApiException.conflict("OFFER_CLOSED", "Offer already closed");
+        }
+        Set<RequestStatus> statuses = EnumSet.of(RequestStatus.REQUESTED, RequestStatus.UNDER_REVIEW);
+        if (settings.getBool(SettingKey.CLEAR_INCLUDES_ACCEPTED)) statuses.add(RequestStatus.ACCEPTED);
+        int n = closeAll(offer, statuses, RequestEvent.CLEAR, Actor.referrer(referrerId), REASON_CAPACITY_REACHED);
+        offer.setStatus(ReferrerOffer.Status.CLEARED);
+        return new ClearResult(offerId, n);
+    }
+
+    /** Offer/opportunity deleted: close every pre-referral request on the offer (points refunded). */
+    @Transactional
+    public int closeForDeletedOffer(ReferrerOffer offer, Actor actor, String reasonCode) {
+        return closeAll(offer, RequestStatus.PRE_REFERRAL, RequestEvent.DELETE_OPPORTUNITY, actor, reasonCode);
+    }
+
+    private int closeAll(ReferrerOffer offer, Set<RequestStatus> statuses, RequestEvent event, Actor actor, String reason) {
+        List<ReferralRequest> list = requests.findByOfferIdAndStatusIn(offer.getId(), statuses);
+        for (ReferralRequest r : list) {
+            if (r.getStatus() == RequestStatus.ACCEPTED) offer.setAcceptedCount(Math.max(0, offer.getAcceptedCount() - 1));
+            apply(r, event, actor, reason, null);
+        }
+        return list.size();
+    }
+
+    /** Called by the expiry job, one request per transaction. */
+    @Transactional
+    public void expire(Long requestId) {
+        ReferralRequest r = requests.findForUpdate(requestId).orElse(null);
+        if (r == null || !RequestStatus.PRE_REFERRAL.contains(r.getStatus())
+                || r.getExpiresAt() == null || r.getExpiresAt().isAfter(Instant.now(clock))) {
+            return; // changed since it was selected
+        }
+        if (r.getStatus() == RequestStatus.ACCEPTED) {
+            ReferrerOffer offer = offers.findForUpdate(r.getOfferId()).orElseThrow();
+            offer.setAcceptedCount(Math.max(0, offer.getAcceptedCount() - 1));
+            offer.syncCapacityStatus();
+        }
+        apply(r, RequestEvent.EXPIRE, Actor.SYSTEM, REASON_NO_RESPONSE, null);
+    }
+
+    /** Referrer claimed an interview and the candidate stayed silent: treated as confirmed (spec 6.7). */
+    @Transactional
+    public void autoConfirmInterview(Long requestId) {
+        ReferralRequest r = requests.findForUpdate(requestId).orElse(null);
+        if (r == null || r.getStatus() != RequestStatus.INTERVIEW_SCHEDULED || r.getInterviewConfirmDeadline() == null
+                || r.getInterviewConfirmDeadline().isAfter(Instant.now(clock))) return;
+        r.setInterviewConfirmDeadline(null);
+        recordHistory(r, r.getStatus(), r.getStatus(), Actor.SYSTEM, "INTERVIEW_AUTO_CONFIRMED", null);
+        notifyPaymentDue(r);
+    }
+
+    // ------------------------------------------------------------------ core
+
+    /** The single place where a request changes status. */
+    void apply(ReferralRequest r, RequestEvent event, Actor actor, String reasonCode, String reasonText) {
+        RequestStatus from = r.getStatus();
+        RequestStatus to = RequestStateMachine.next(from, event, actor.type());
+        Instant now = Instant.now(clock);
+        r.setStatus(to);
+        r.setExpiresAt(deadlineFor(to, now));
+        r.setUpdatedAt(now);
+
+        if (RequestStatus.NOT_CANDIDATES_FAULT.contains(to) && r.getPointsCharged() > 0 && !r.isPointsRefunded()) {
+            points.refund(r.getCandidateId(), r.getPointsCharged());
+            r.setPointsRefunded(true);
+        }
+        recordHistory(r, from, to, actor, reasonCode, reasonText);
+        notifyParties(r, from, to, actor, reasonCode);
+    }
+
+    private Instant deadlineFor(RequestStatus status, Instant now) {
+        return switch (status) {
+            case REQUESTED, UNDER_REVIEW -> now.plus(Duration.ofHours(settings.getInt(SettingKey.REQUEST_RESPONSE_HOURS)));
+            case ACCEPTED -> now.plus(Duration.ofDays(settings.getInt(SettingKey.ACCEPTED_TIMEOUT_DAYS)));
+            default -> null;
+        };
+    }
+
+    private void recordHistory(ReferralRequest r, RequestStatus from, RequestStatus to, Actor actor,
+                               String reasonCode, String reasonText) {
+        RequestStatusHistory h = new RequestStatusHistory();
+        h.setRequestId(r.getId());
+        h.setFromStatus(from);
+        h.setToStatus(to);
+        h.setActorId(actor.userId());
+        h.setActorType(actor.type());
+        h.setReasonCode(reasonCode);
+        h.setReasonText(reasonText);
+        h.setCreatedAt(Instant.now(clock));
+        history.save(h);
+    }
+
+    /** Every status change notifies the other party; system/admin changes notify both. */
+    private void notifyParties(ReferralRequest r, RequestStatus from, RequestStatus to, Actor actor, String reasonCode) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("requestId", r.getId());
+        payload.put("from", from.name());
+        payload.put("to", to.name());
+        if (reasonCode != null) payload.put("reason", reasonCode);
+        payload.put("link", "/requests/" + r.getId());
+        if (actor.type() != ActorType.CANDIDATE) notifications.notify(r.getCandidateId(), NotificationType.REQUEST_STATUS_CHANGED, payload);
+        if (actor.type() != ActorType.REFERRER) notifications.notify(r.getReferrerId(), NotificationType.REQUEST_STATUS_CHANGED, payload);
+    }
+
+    private void notifyPaymentDue(ReferralRequest r) {
+        events.publishEvent(new PaymentDueEvent(r.getId()));
+    }
+
+    // ------------------------------------------------------------------ payments / disputes / admin (phases 6-7)
+
+    /** Payment confirmed (by the referrer in Direct mode, by an admin in Via-platform mode): PAID then COMPLETED. */
+    @Transactional
+    public ReferralRequest completePayment(Long requestId, Actor actor) {
+        ReferralRequest r = lockOwned(requestId, actor);
+        if (r.getInterviewConfirmDeadline() != null) {
+            throw ApiException.conflict("INTERVIEW_NOT_CONFIRMED", "The interview is still waiting for the candidate's confirmation");
+        }
+        apply(r, RequestEvent.CONFIRM_PAYMENT, actor, null, null);
+        apply(r, RequestEvent.COMPLETE, Actor.SYSTEM, null, null);
+        return r;
+    }
+
+    /** Candidate disputes the referrer's interview claim: the auto-confirm stops and the request is flagged. */
+    @Transactional
+    public ReferralRequest disputeInterview(Long candidateId, Long requestId) {
+        ReferralRequest r = lockOwned(requestId, Actor.candidate(candidateId));
+        if (r.getStatus() != RequestStatus.INTERVIEW_SCHEDULED || r.getInterviewConfirmDeadline() == null) {
+            throw ApiException.conflict("NOTHING_TO_DISPUTE", "There is no interview claim waiting for your answer");
+        }
+        r.setInterviewConfirmDeadline(null);
+        r.setDisputed(true);
+        recordHistory(r, r.getStatus(), r.getStatus(), Actor.candidate(candidateId), "INTERVIEW_DISPUTED", null);
+        return r;
+    }
+
+    /** Admin decides a disputed interview did happen: payment becomes due. */
+    @Transactional
+    public ReferralRequest adminConfirmInterview(Long adminId, Long requestId) {
+        ReferralRequest r = lockOwned(requestId, Actor.admin(adminId));
+        if (r.getStatus() != RequestStatus.INTERVIEW_SCHEDULED) throw ApiException.conflict("INVALID_TRANSITION", "No interview to confirm");
+        r.setInterviewConfirmDeadline(null);
+        recordHistory(r, r.getStatus(), r.getStatus(), Actor.admin(adminId), "INTERVIEW_CONFIRMED_BY_ADMIN", null);
+        notifyPaymentDue(r);
+        return r;
+    }
+
+    /** Admin closes a referred / interview request with nothing to pay (e.g. a disputed interview claim). */
+    @Transactional
+    public ReferralRequest adminCloseWithoutPayment(Long adminId, Long requestId, String reason) {
+        ReferralRequest r = lockOwned(requestId, Actor.admin(adminId));
+        r.setInterviewConfirmDeadline(null);
+        apply(r, RequestEvent.MARK_NOT_SELECTED, Actor.admin(adminId), "CLOSED_BY_ADMIN", reason);
+        return r;
+    }
+
+    @Transactional
+    public void setDisputed(Long requestId, boolean disputed) {
+        requests.findForUpdate(requestId).orElseThrow(() -> ApiException.notFound("Request")).setDisputed(disputed);
+    }
+
+    /** Candidate blocked: their pre-referral requests are cancelled (no refund), freeing referrer capacity. */
+    @Transactional
+    public int cancelForBlockedCandidate(Long candidateId, Long adminId) {
+        List<ReferralRequest> list = requests.findByCandidateIdAndStatusIn(candidateId, RequestStatus.PRE_REFERRAL);
+        for (ReferralRequest r : list) {
+            if (r.getStatus() == RequestStatus.ACCEPTED) {
+                ReferrerOffer offer = offers.findForUpdate(r.getOfferId()).orElseThrow();
+                offer.setAcceptedCount(Math.max(0, offer.getAcceptedCount() - 1));
+                offer.syncCapacityStatus();
+            }
+            apply(r, RequestEvent.CANCEL, Actor.admin(adminId), "USER_BLOCKED", null);
+        }
+        return list.size();
+    }
+
+    private ReferralRequest lockOwned(Long requestId, Actor actor) {
+        ReferralRequest r = requests.findForUpdate(requestId).orElseThrow(() -> ApiException.notFound("Request"));
+        boolean owns = switch (actor.type()) {
+            case CANDIDATE -> r.getCandidateId().equals(actor.userId());
+            case REFERRER -> r.getReferrerId().equals(actor.userId());
+            case ADMIN, SYSTEM -> true;
+        };
+        // 404, not 403: don't reveal that the request exists.
+        if (!owns) throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Request not found");
+        return r;
+    }
+
+    // ------------------------------------------------------------------ reads
+
+    public ReferralRequest getVisible(Long requestId, Actor actor) {
+        ReferralRequest r = requests.findById(requestId).orElseThrow(() -> ApiException.notFound("Request"));
+        boolean visible = switch (actor.type()) {
+            case CANDIDATE -> r.getCandidateId().equals(actor.userId());
+            case REFERRER -> r.getReferrerId().equals(actor.userId());
+            case ADMIN, SYSTEM -> true;
+        };
+        if (!visible) throw ApiException.notFound("Request");
+        return r;
+    }
+
+    public List<HistoryEntry> history(Long requestId, Actor actor) {
+        getVisible(requestId, actor);
+        return history.findByRequestIdOrderByCreatedAtAscIdAsc(requestId).stream()
+                .map(h -> new HistoryEntry(h.getFromStatus(), h.getToStatus(), h.getActorType(),
+                        h.getReasonCode(), h.getReasonText(), h.getCreatedAt()))
+                .toList();
+    }
+}

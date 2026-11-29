@@ -1,0 +1,42 @@
+package com.insider.referral.settings;
+
+/**
+ * Every [CONFIG] value from the spec. Defaults live here; admins override them
+ * at runtime through /admin/settings (stored in the settings table).
+ */
+public enum SettingKey {
+    CV_MAX_BYTES("cv.maxBytes", "5242880"),
+    PROOF_MAX_BYTES("proof.maxBytes", "10485760"),
+    PLATFORM_LINKEDIN_URL("verification.platformLinkedinUrl", "https://www.linkedin.com/company/insider-referral"),
+    VERIFICATION_OTP_TTL_HOURS("verification.otpTtlHours", "48"),
+    PHONE_OTP_TTL_MINUTES("phone.otpTtlMinutes", "10"),
+    DEFAULT_OFFER_PRICE("offer.defaultPrice", "200"),
+    DAILY_POINTS("points.daily", "10"),
+    REQUEST_POINT_COST("points.requestCost", "1"),
+    REQUEST_RESPONSE_HOURS("request.responseTimeoutHours", "72"),
+    ACCEPTED_TIMEOUT_DAYS("request.acceptedTimeoutDays", "7"),
+    ALLOW_REREQUEST_AFTER_REJECTION("request.allowReRequestAfterRejection", "false"),
+    CLEAR_INCLUDES_ACCEPTED("request.clearIncludesAccepted", "true"),
+    INTERVIEW_CONFIRM_DAYS("request.interviewConfirmDays", "3"),
+    PAYMENT_REMINDER_DAYS("payment.reminderDays", "1,3,7"),
+    COMMISSION_DIRECT_PCT("payment.commissionDirectPct", "20"),
+    COMMISSION_PLATFORM_PCT("payment.commissionPlatformPct", "25"),
+    COMMISSION_OVERDUE_DAYS("payment.commissionOverdueDays", "7"),
+    PLATFORM_INSTAPAY("payment.platformInstapay", "");
+
+    private final String key;
+    private final String defaultValue;
+
+    SettingKey(String key, String defaultValue) {
+        this.key = key;
+        this.defaultValue = defaultValue;
+    }
+
+    public String key() { return key; }
+    public String defaultValue() { return defaultValue; }
+
+    public static SettingKey fromKey(String key) {
+        for (SettingKey k : values()) if (k.key.equals(key)) return k;
+        return null;
+    }
+}

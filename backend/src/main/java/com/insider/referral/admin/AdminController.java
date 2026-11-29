@@ -1,0 +1,108 @@
+package com.insider.referral.admin;
+
+import java.math.BigDecimal;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.data.domain.Page;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import com.insider.referral.admin.UserAdminService.AdminUserDto;
+import com.insider.referral.opportunity.OpportunityRepository;
+import com.insider.referral.payment.CommissionDue;
+import com.insider.referral.payment.CommissionDueRepository;
+import com.insider.referral.payment.Payment;
+import com.insider.referral.payment.PaymentRepository;
+import com.insider.referral.report.Report;
+import com.insider.referral.report.ReportRepository;
+import com.insider.referral.request.ReferralRequestRepository;
+import com.insider.referral.security.AuthPrincipal;
+import com.insider.referral.user.BlacklistEntry;
+import com.insider.referral.user.BlacklistRepository;
+import com.insider.referral.user.Role;
+import com.insider.referral.user.User;
+import com.insider.referral.user.UserRepository;
+import com.insider.referral.verification.VerificationRequest;
+import com.insider.referral.verification.VerificationRequestRepository;
+
+/** Admin panel endpoints for users, blacklist and stats (spec 11). All under /api/v1/admin → ADMIN only. */
+@RestController
+@RequestMapping("/api/v1/admin")
+public class AdminController {
+    public record BlockBody(String reason) {}
+
+    public record Stats(Map<String, Map<String, Long>> users, Map<String, Long> opportunities, Map<String, Long> requests,
+                        BigDecimal gmv, BigDecimal revenueCollected, BigDecimal commissionOutstanding,
+                        long openReports, long pendingVerifications) {}
+
+    private final UserAdminService users;
+    private final UserRepository userRepo;
+    private final BlacklistRepository blacklist;
+    private final OpportunityRepository opportunities;
+    private final ReferralRequestRepository requests;
+    private final PaymentRepository payments;
+    private final CommissionDueRepository commissions;
+    private final ReportRepository reports;
+    private final VerificationRequestRepository verifications;
+
+    public AdminController(UserAdminService users, UserRepository userRepo, BlacklistRepository blacklist,
+                           OpportunityRepository opportunities, ReferralRequestRepository requests,
+                           PaymentRepository payments, CommissionDueRepository commissions, ReportRepository reports,
+                           VerificationRequestRepository verifications) {
+        this.users = users;
+        this.userRepo = userRepo;
+        this.blacklist = blacklist;
+        this.opportunities = opportunities;
+        this.requests = requests;
+        this.payments = payments;
+        this.commissions = commissions;
+        this.reports = reports;
+        this.verifications = verifications;
+    }
+
+    @GetMapping("/users")
+    public Page<AdminUserDto> search(@RequestParam(required = false) String q, @RequestParam(required = false) Role role,
+                                     @RequestParam(required = false) User.Status status,
+                                     @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
+        return users.search(q, role, status, page, size);
+    }
+
+    @GetMapping("/users/{id}")
+    public AdminUserDto get(@PathVariable Long id) { return users.get(id); }
+
+    @PostMapping("/users/{id}/block")
+    public AdminUserDto block(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id, @RequestBody BlockBody body) {
+        return users.block(me.id(), id, body.reason());
+    }
+
+    @PostMapping("/users/{id}/unblock")
+    public AdminUserDto unblock(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
+        return users.unblock(me.id(), id);
+    }
+
+    @GetMapping("/blacklist")
+    public List<BlacklistEntry> blacklist() { return blacklist.findAllByOrderByCreatedAtDesc(); }
+
+    @GetMapping("/stats")
+    public Stats stats() {
+        Map<String, Map<String, Long>> byRole = new LinkedHashMap<>();
+        for (Object[] row : userRepo.countByRoleAndStatus()) {
+            byRole.computeIfAbsent(String.valueOf(row[0]), k -> new LinkedHashMap<>()).put(String.valueOf(row[1]), (Long) row[2]);
+        }
+        var paidStatuses = EnumSet.of(Payment.Status.CONFIRMED, Payment.Status.PAYOUT_SENT);
+        BigDecimal revenue = payments.sumPlatformCommission(paidStatuses).add(commissions.sumAmount(CommissionDue.Status.CONFIRMED));
+        BigDecimal outstanding = commissions.sumAmount(CommissionDue.Status.PENDING).add(commissions.sumAmount(CommissionDue.Status.PROOF_UPLOADED));
+        return new Stats(byRole, toMap(opportunities.countByStatus()), toMap(requests.countByStatus()),
+                payments.sumAmount(paidStatuses), revenue, outstanding, reports.countByStatus(Report.Status.OPEN),
+                verifications.countByStatus(VerificationRequest.Status.PENDING));
+    }
+
+    private static Map<String, Long> toMap(List<Object[]> rows) {
+        Map<String, Long> m = new LinkedHashMap<>();
+        for (Object[] r : rows) m.put(String.valueOf(r[0]), (Long) r[1]);
+        return m;
+    }
+}

@@ -1,0 +1,233 @@
+package com.insider.referral.opportunity;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.insider.referral.common.ApiException;
+import com.insider.referral.common.AuditService;
+import com.insider.referral.company.Company;
+import com.insider.referral.company.CompanyRepository;
+import com.insider.referral.notification.NotificationService;
+import com.insider.referral.notification.NotificationType;
+import com.insider.referral.opportunity.OpportunityDtos.*;
+import com.insider.referral.profile.CandidateInterestRepository;
+import com.insider.referral.profile.Guards;
+import com.insider.referral.profile.ReferrerPresenter;
+import com.insider.referral.profile.ReferrerProfile;
+import com.insider.referral.profile.ReferrerProfileRepository;
+import com.insider.referral.request.ReferralRequestService;
+import com.insider.referral.request.ReferralRequestService.Actor;
+import com.insider.referral.settings.SettingKey;
+import com.insider.referral.settings.SettingsService;
+
+@Service
+public class OpportunityService {
+    private final OpportunityRepository opportunities;
+    private final ReferrerOfferRepository offers;
+    private final CompanyRepository companies;
+    private final ReferrerProfileRepository referrers;
+    private final CandidateInterestRepository interests;
+    private final ReferrerPresenter presenter;
+    private final ReferralRequestService requestService;
+    private final NotificationService notifications;
+    private final SettingsService settings;
+    private final AuditService audit;
+    private final Guards guards;
+    private final Clock clock;
+
+    public OpportunityService(OpportunityRepository opportunities, ReferrerOfferRepository offers,
+                              CompanyRepository companies, ReferrerProfileRepository referrers,
+                              CandidateInterestRepository interests, ReferrerPresenter presenter,
+                              ReferralRequestService requestService, NotificationService notifications,
+                              SettingsService settings, AuditService audit, Guards guards, Clock clock) {
+        this.opportunities = opportunities;
+        this.offers = offers;
+        this.companies = companies;
+        this.referrers = referrers;
+        this.interests = interests;
+        this.presenter = presenter;
+        this.requestService = requestService;
+        this.notifications = notifications;
+        this.settings = settings;
+        this.audit = audit;
+        this.guards = guards;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public OpportunityDto create(Long referrerId, CreateOpportunity body) {
+        ReferrerProfile me = guards.requireVerifiedReferrer(referrerId);
+        String jobLink = blankToNull(body.jobLink());
+        String jobId = blankToNull(body.jobExternalId());
+
+        if (jobLink != null || jobId != null) {
+            opportunities.findOpenDuplicate(me.getCompanyId(), jobLink, jobId).ifPresent(existing -> {
+                throw new ApiException(HttpStatus.CONFLICT, "OPPORTUNITY_EXISTS",
+                        "This opportunity already exists — join it as a referrer instead. id=" + existing.getId());
+            });
+        }
+
+        Opportunity o = new Opportunity();
+        o.setCompanyId(me.getCompanyId()); // always the referrer's own company
+        o.setCreatedBy(referrerId);
+        o.setTitle(body.title().trim());
+        o.setJobLink(jobLink);
+        o.setJobExternalId(jobId);
+        o.setRoleCategory(body.roleCategory());
+        o.setSeniority(blankToNull(body.seniority()));
+        o.setLocation(blankToNull(body.location()));
+        o.setDescription(body.description());
+        o.setCreatedAt(Instant.now(clock));
+        opportunities.saveAndFlush(o);
+
+        newOffer(o.getId(), referrerId, body.price(), body.capacity());
+
+        String company = companyName(o.getCompanyId());
+        Map<String, Object> payload = Map.of("opportunityId", o.getId(), "title", o.getTitle(),
+                "company", company, "link", "/opportunities/" + o.getId());
+        notifications.notifyAll(referrers.findVerifiedColleagues(o.getCompanyId(), referrerId),
+                NotificationType.NEW_OPPORTUNITY_IN_COMPANY, payload);
+        notifications.notifyAll(interests.findMatchingCandidates(o.getRoleCategory(), o.getCompanyId(), o.getSeniority()),
+                NotificationType.NEW_OPPORTUNITY_MATCH, payload);
+        return toDto(o);
+    }
+
+    /** Another employee of the same company offers to refer for an existing opportunity (spec 4.2). */
+    @Transactional
+    public OfferCard join(Long referrerId, Long opportunityId, JoinOpportunity body) {
+        ReferrerProfile me = guards.requireVerifiedReferrer(referrerId);
+        Opportunity o = openOpportunity(opportunityId);
+        if (!o.getCompanyId().equals(me.getCompanyId())) {
+            throw ApiException.forbidden("You can only refer for your own company");
+        }
+        if (offers.existsByOpportunityIdAndReferrerIdAndStatusNot(opportunityId, referrerId, ReferrerOffer.Status.DELETED)) {
+            throw ApiException.conflict("ALREADY_JOINED", "You already have an offer on this opportunity");
+        }
+        return toCard(newOffer(opportunityId, referrerId, body.price(), body.capacity()));
+    }
+
+    @Transactional
+    public OfferCard updateOffer(Long referrerId, Long offerId, UpdateOffer body) {
+        ReferrerOffer offer = offers.findForUpdate(offerId).orElseThrow(() -> ApiException.notFound("Offer"));
+        if (!offer.getReferrerId().equals(referrerId)) throw ApiException.notFound("Offer");
+        if (offer.getStatus() == ReferrerOffer.Status.DELETED || offer.getStatus() == ReferrerOffer.Status.CLEARED) {
+            throw ApiException.conflict("OFFER_CLOSED", "Offer is closed");
+        }
+        if (body.price() != null) offer.setPrice(body.price()); // existing requests keep their price
+        if (body.capacity() != null) {
+            if (body.capacity() < offer.getAcceptedCount()) {
+                throw ApiException.badRequest("CAPACITY_TOO_LOW", "Capacity can't be below already accepted requests");
+            }
+            offer.setCapacity(body.capacity());
+            offer.syncCapacityStatus();
+        }
+        return toCard(offer);
+    }
+
+    @Transactional
+    public void deleteOffer(Actor actor, Long offerId) {
+        ReferrerOffer offer = offers.findForUpdate(offerId).orElseThrow(() -> ApiException.notFound("Offer"));
+        if (actor.type() != com.insider.referral.request.ActorType.ADMIN && !offer.getReferrerId().equals(actor.userId())) {
+            throw ApiException.notFound("Offer");
+        }
+        if (offer.getStatus() == ReferrerOffer.Status.DELETED) return;
+        requestService.closeForDeletedOffer(offer, actor, ReferralRequestService.REASON_OFFER_DELETED);
+        offer.setStatus(ReferrerOffer.Status.DELETED);
+        if (actor.type() == com.insider.referral.request.ActorType.ADMIN) {
+            audit.log(actor.userId(), "OFFER_DELETE", "referrer_offer", offerId, null);
+        }
+    }
+
+    /** Creator or admin. Every offer on it closes; pre-referral requests become OPPORTUNITY_DELETED (refunded). */
+    @Transactional
+    public void deleteOpportunity(Actor actor, Long opportunityId) {
+        Opportunity o = opportunities.findById(opportunityId).orElseThrow(() -> ApiException.notFound("Opportunity"));
+        boolean admin = actor.type() == com.insider.referral.request.ActorType.ADMIN;
+        if (!admin && !o.getCreatedBy().equals(actor.userId())) throw ApiException.forbidden("Only the creator can delete it");
+        if (o.getStatus() == Opportunity.Status.DELETED) return;
+        for (ReferrerOffer offer : offers.findByOpportunityIdAndStatusIn(opportunityId,
+                EnumSet.of(ReferrerOffer.Status.OPEN, ReferrerOffer.Status.FULL, ReferrerOffer.Status.CLEARED))) {
+            requestService.closeForDeletedOffer(offer, actor, ReferralRequestService.REASON_OPPORTUNITY_DELETED);
+            offer.setStatus(ReferrerOffer.Status.DELETED);
+        }
+        o.setStatus(Opportunity.Status.DELETED);
+        if (admin) audit.log(actor.userId(), "OPPORTUNITY_DELETE", "opportunity", opportunityId, null);
+    }
+
+    // ---- reads ----
+
+    public Page<OpportunityDto> search(String q, Long companyId, String roleCategory, String seniority, String location,
+                                       int page, int size) {
+        return opportunities.search(blankToNull(q), companyId, blankToNull(roleCategory), blankToNull(seniority),
+                blankToNull(location), PageRequest.of(page, Math.min(size, 50))).map(this::toDto);
+    }
+
+    public OpportunityDto get(Long id) {
+        Opportunity o = opportunities.findById(id).filter(x -> x.getStatus() != Opportunity.Status.DELETED)
+                .orElseThrow(() -> ApiException.notFound("Opportunity"));
+        return toDto(o);
+    }
+
+    /** Referrer cards for candidates: only public views, ordered by price. */
+    public List<OfferCard> offersFor(Long opportunityId) {
+        get(opportunityId);
+        return offers.findByOpportunityIdAndStatusIn(opportunityId, EnumSet.of(ReferrerOffer.Status.OPEN, ReferrerOffer.Status.FULL))
+                .stream().map(this::toCard)
+                .sorted((a, b) -> a.price().compareTo(b.price()))
+                .toList();
+    }
+
+    public List<MyOffer> myOffers(Long referrerId) {
+        return offers.findByReferrerIdAndStatusNotOrderByCreatedAtDesc(referrerId, ReferrerOffer.Status.DELETED).stream()
+                .map(of -> new MyOffer(of.getId(), toDto(opportunities.findById(of.getOpportunityId()).orElseThrow()),
+                        of.getPrice(), of.getCapacity(), of.getAcceptedCount(), of.getStatus(), of.getCreatedAt()))
+                .toList();
+    }
+
+    // ---- helpers ----
+
+    private ReferrerOffer newOffer(Long opportunityId, Long referrerId, BigDecimal price, int capacity) {
+        ReferrerOffer offer = new ReferrerOffer();
+        offer.setOpportunityId(opportunityId);
+        offer.setReferrerId(referrerId);
+        offer.setPrice(price != null ? price : settings.getDecimal(SettingKey.DEFAULT_OFFER_PRICE));
+        offer.setCapacity(capacity);
+        offer.setCreatedAt(Instant.now(clock));
+        return offers.save(offer);
+    }
+
+    private Opportunity openOpportunity(Long id) {
+        Opportunity o = opportunities.findById(id).orElseThrow(() -> ApiException.notFound("Opportunity"));
+        if (o.getStatus() != Opportunity.Status.OPEN) throw ApiException.conflict("OPPORTUNITY_CLOSED", "Opportunity is closed");
+        return o;
+    }
+
+    private String companyName(Long id) {
+        return companies.findById(id).map(Company::getName).orElse(null);
+    }
+
+    private OpportunityDto toDto(Opportunity o) {
+        return new OpportunityDto(o.getId(), o.getCompanyId(), companyName(o.getCompanyId()), o.getTitle(), o.getJobLink(),
+                o.getJobExternalId(), o.getRoleCategory(), o.getSeniority(), o.getLocation(), o.getDescription(),
+                o.getStatus(), offers.countByOpportunityIdAndStatus(o.getId(), ReferrerOffer.Status.OPEN), o.getCreatedAt());
+    }
+
+    private OfferCard toCard(ReferrerOffer of) {
+        return new OfferCard(of.getId(), of.getPrice(), of.getCapacity(), of.remaining(), of.getStatus(),
+                presenter.present(of.getReferrerId()));
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+}

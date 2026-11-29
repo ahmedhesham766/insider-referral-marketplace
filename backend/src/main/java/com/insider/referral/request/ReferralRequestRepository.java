@@ -1,0 +1,86 @@
+package com.insider.referral.request;
+
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+
+import jakarta.persistence.LockModeType;
+
+public interface ReferralRequestRepository extends JpaRepository<ReferralRequest, Long> {
+
+    boolean existsByCvFileIdAndReferrerId(Long cvFileId, Long referrerId);
+
+    /** File is a chat attachment or proof on a request where the user is a party. */
+    @Query(value = """
+            select exists (select 1 from chat_messages m join referral_requests r on r.id = m.request_id
+                           where m.attachment_file_id = :fileId and (r.candidate_id = :userId or r.referrer_id = :userId))
+                or exists (select 1 from proofs p join referral_requests r on r.id = p.request_id
+                           where p.file_id = :fileId
+                             and (r.referrer_id = :userId or (r.candidate_id = :userId and p.type <> 'COMMISSION')))
+            """, nativeQuery = true)
+    boolean isSharedWithParty(Long fileId, Long userId);
+
+    List<ReferralRequest> findByCandidateIdAndStatusIn(Long candidateId, Collection<RequestStatus> statuses);
+
+    @Query("select r.status, count(r) from ReferralRequest r group by r.status")
+    List<Object[]> countByStatus();
+
+    List<ReferralRequest> findByCandidateIdAndOpportunityId(Long candidateId, Long opportunityId);
+
+    List<ReferralRequest> findByOfferIdAndStatusIn(Long offerId, Collection<RequestStatus> statuses);
+
+    @Query("select r.id from ReferralRequest r where r.status in :statuses and r.expiresAt < :now")
+    List<Long> findExpiredIds(Collection<RequestStatus> statuses, Instant now);
+
+    @Query("select r from ReferralRequest r where r.status in :statuses and r.expiresAt >= :from and r.expiresAt < :to")
+    List<ReferralRequest> findExpiringBetween(Collection<RequestStatus> statuses, Instant from, Instant to);
+
+    @Query("select r.id from ReferralRequest r where r.status = 'INTERVIEW_SCHEDULED' and r.interviewConfirmDeadline < :now")
+    List<Long> findInterviewConfirmOverdueIds(Instant now);
+
+    Page<ReferralRequest> findByCandidateIdOrderByCreatedAtDesc(Long candidateId, Pageable page);
+
+    Page<ReferralRequest> findByReferrerIdOrderByCreatedAtDesc(Long referrerId, Pageable page);
+
+    Page<ReferralRequest> findByReferrerIdAndStatusInOrderByCreatedAtDesc(Long referrerId, Collection<RequestStatus> statuses, Pageable page);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from ReferralRequest r where r.id = :id")
+    Optional<ReferralRequest> findForUpdate(Long id);
+
+    /** Track record shown on referrer cards, even for anonymous referrers (spec 9). */
+    interface ReferrerStatsRow {
+        long getAccepted();
+        long getReferred();
+        long getInterviews();
+        long getExpiredByReferrer();
+        Double getAvgResponseSeconds();
+    }
+
+    @Query(value = """
+            select
+              count(distinct case when h.to_status = 'ACCEPTED' then h.request_id end)            as accepted,
+              count(distinct case when h.to_status = 'REFERRED' then h.request_id end)            as referred,
+              count(distinct case when h.to_status = 'INTERVIEW_SCHEDULED' then h.request_id end) as interviews,
+              count(distinct case when h.to_status = 'EXPIRED' then h.request_id end)             as expiredByReferrer,
+              avg(case when h.to_status = 'UNDER_REVIEW'
+                       then extract(epoch from (h.created_at - r.created_at)) end)               as avgResponseSeconds
+            from request_status_history h
+            join referral_requests r on r.id = h.request_id
+            where r.referrer_id = :referrerId
+            """, nativeQuery = true)
+    ReferrerStatsRow referrerStats(Long referrerId);
+
+    @Query(value = "select avg(stars) from ratings where to_user = :userId", nativeQuery = true)
+    Double averageRating(Long userId);
+
+    @Query(value = "select count(*) from ratings where to_user = :userId", nativeQuery = true)
+    long ratingCount(Long userId);
+}

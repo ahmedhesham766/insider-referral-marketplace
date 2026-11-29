@@ -1,0 +1,77 @@
+package com.insider.referral.settings;
+
+import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.insider.referral.common.ApiException;
+
+@Service
+public class SettingsService {
+    private final SettingRepository repo;
+    private final Map<SettingKey, String> cache = new ConcurrentHashMap<>();
+    private volatile boolean loaded;
+
+    public SettingsService(SettingRepository repo) { this.repo = repo; }
+
+    public String get(SettingKey key) {
+        ensureLoaded();
+        return cache.getOrDefault(key, key.defaultValue());
+    }
+
+    public int getInt(SettingKey key) { return Integer.parseInt(get(key).trim()); }
+    public long getLong(SettingKey key) { return Long.parseLong(get(key).trim()); }
+    public boolean getBool(SettingKey key) { return Boolean.parseBoolean(get(key).trim()); }
+    public BigDecimal getDecimal(SettingKey key) { return new BigDecimal(get(key).trim()); }
+    public List<Integer> getIntList(SettingKey key) {
+        return Arrays.stream(get(key).split(",")).map(String::trim).filter(s -> !s.isEmpty()).map(Integer::parseInt).toList();
+    }
+
+    public Map<String, String> all() {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (SettingKey k : SettingKey.values()) out.put(k.key(), get(k));
+        return out;
+    }
+
+    @Transactional
+    public Map<String, String> update(Map<String, String> values) {
+        values.forEach((k, v) -> {
+            SettingKey key = SettingKey.fromKey(k);
+            if (key == null) throw ApiException.badRequest("UNKNOWN_SETTING", "Unknown setting " + k);
+            validate(key, v);
+            repo.save(new Setting(key.key(), v));
+            cache.put(key, v);
+        });
+        return all();
+    }
+
+    private void validate(SettingKey key, String v) {
+        try {
+            String d = key.defaultValue();
+            if (d.matches("-?\\d+")) Long.parseLong(v.trim());
+            else if (d.equals("true") || d.equals("false")) {
+                if (!v.equals("true") && !v.equals("false")) throw new IllegalArgumentException();
+            }
+        } catch (RuntimeException e) {
+            throw ApiException.badRequest("INVALID_SETTING", "Invalid value for " + key.key());
+        }
+    }
+
+    private void ensureLoaded() {
+        if (loaded) return;
+        synchronized (this) {
+            if (loaded) return;
+            for (Setting s : repo.findAll()) {
+                SettingKey k = SettingKey.fromKey(s.getKey());
+                if (k != null) cache.put(k, s.getValue());
+            }
+            loaded = true;
+        }
+    }
+}

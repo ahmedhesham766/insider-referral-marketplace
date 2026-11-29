@@ -1,0 +1,48 @@
+package com.insider.referral.request;
+
+import org.springframework.stereotype.Component;
+
+import com.insider.referral.company.Company;
+import com.insider.referral.company.CompanyRepository;
+import com.insider.referral.opportunity.Opportunity;
+import com.insider.referral.opportunity.OpportunityRepository;
+import com.insider.referral.profile.CandidateProfile;
+import com.insider.referral.profile.CandidateProfileRepository;
+import com.insider.referral.profile.PublicReferrerView;
+import com.insider.referral.profile.ReferrerPresenter;
+import com.insider.referral.request.ReferralRequestService.Actor;
+import com.insider.referral.request.RequestDtos.*;
+
+/** Builds the per-viewer request DTO. Candidates only ever see {@link PublicReferrerView}. */
+@Component
+public class RequestPresenter {
+    private final OpportunityRepository opportunities;
+    private final CompanyRepository companies;
+    private final CandidateProfileRepository candidates;
+    private final ReferrerPresenter referrers;
+
+    public RequestPresenter(OpportunityRepository opportunities, CompanyRepository companies,
+                            CandidateProfileRepository candidates, ReferrerPresenter referrers) {
+        this.opportunities = opportunities;
+        this.companies = companies;
+        this.candidates = candidates;
+        this.referrers = referrers;
+    }
+
+    public RequestView present(ReferralRequest r, Actor viewer) {
+        Opportunity o = opportunities.findById(r.getOpportunityId()).orElseThrow();
+        String companyName = companies.findById(o.getCompanyId()).map(Company::getName).orElse(null);
+        OpportunitySummary opp = new OpportunitySummary(o.getId(), o.getTitle(), companyName, o.getRoleCategory(),
+                o.getSeniority(), o.getLocation(), o.getJobLink());
+
+        PublicReferrerView referrer = referrers.present(r.getReferrerId());
+        CandidateSummary candidate = null;
+        if (viewer.type() != ActorType.CANDIDATE) {
+            String name = candidates.findById(r.getCandidateId()).map(CandidateProfile::getFullName).orElse(null);
+            candidate = new CandidateSummary(name, "https://www." + r.getLinkedinUrl(), r.getCvFileId());
+        }
+        return new RequestView(r.getId(), r.getStatus(), r.isDisputed(), opp, r.getOfferId(), r.getPrice(),
+                r.getPayoutMode(), r.getMessage(), r.getRejectionReason(), r.getExpiresAt(),
+                r.getInterviewConfirmDeadline(), r.getCreatedAt(), r.getUpdatedAt(), referrer, candidate);
+    }
+}

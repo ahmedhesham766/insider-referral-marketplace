@@ -1,0 +1,39 @@
+package com.insider.referral.profile;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+
+import com.insider.referral.common.ApiException;
+import com.insider.referral.user.Role;
+import com.insider.referral.user.User;
+import com.insider.referral.user.UserRepository;
+
+/** Preconditions shared by business actions. Enforced server-side, never trusted from the client (spec 13). */
+@Component
+public class Guards {
+    private final UserRepository users;
+    private final ReferrerProfileRepository referrers;
+
+    public Guards(UserRepository users, ReferrerProfileRepository referrers) {
+        this.users = users;
+        this.referrers = referrers;
+    }
+
+    public User requireActiveUser(Long userId, Role role) {
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        if (u.getRole() != role) throw ApiException.forbidden("Only a " + role.name().toLowerCase() + " can do this");
+        if (u.getStatus() != User.Status.ACTIVE) throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_BLOCKED", "Account blocked");
+        if (!u.isPhoneVerified()) throw new ApiException(HttpStatus.FORBIDDEN, "PHONE_NOT_VERIFIED", "Verify your phone number first");
+        return u;
+    }
+
+    public User requireCandidate(Long userId) { return requireActiveUser(userId, Role.CANDIDATE); }
+
+    /** Referrers can't post or accept until an admin verified them (spec 3.4). */
+    public ReferrerProfile requireVerifiedReferrer(Long userId) {
+        requireActiveUser(userId, Role.REFERRER);
+        ReferrerProfile p = referrers.findById(userId).orElseThrow(() -> ApiException.notFound("Referrer profile"));
+        if (!p.isVerified()) throw new ApiException(HttpStatus.FORBIDDEN, "REFERRER_NOT_VERIFIED", "Your profile is not verified yet");
+        return p;
+    }
+}

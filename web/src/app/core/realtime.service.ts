@@ -1,0 +1,106 @@
+import { Injectable, NgZone, effect, inject } from '@angular/core';
+import { Subject } from 'rxjs';
+import { ChatMessage } from './api.models';
+import { AuthService } from './auth.service';
+
+/**
+ * Minimal STOMP 1.2 client over the browser WebSocket (no extra dependency).
+ * Connects while logged in, subscribes to the user's chat + notification queues and reconnects
+ * with backoff. After a reconnect, `reconnected$` fires so screens can fetch what they missed.
+ */
+@Injectable({ providedIn: 'root' })
+export class Realtime {
+  private auth = inject(AuthService);
+  private zone = inject(NgZone);
+
+  readonly chat$ = new Subject<ChatMessage>();
+  readonly notifications$ = new Subject<Record<string, unknown>>();
+  readonly reconnected$ = new Subject<void>();
+
+  private ws: WebSocket | null = null;
+  private retry = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private wanted = false;
+  private everConnected = false;
+
+  constructor() {
+    effect(() => {
+      const loggedIn = this.auth.loggedIn() && this.auth.role() !== 'ADMIN';
+      if (loggedIn) this.start();
+      else this.stop();
+    });
+  }
+
+  private start() {
+    if (this.wanted) return;
+    this.wanted = true;
+    this.open();
+  }
+
+  private stop() {
+    this.wanted = false;
+    if (this.timer) clearTimeout(this.timer);
+    this.ws?.close();
+    this.ws = null;
+    this.everConnected = false;
+  }
+
+  private open() {
+    const token = this.auth.accessToken;
+    if (!token || !this.wanted) return;
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const ws = new WebSocket(`${proto}://${location.host}/ws`);
+    this.ws = ws;
+
+    ws.onopen = () => ws.send(frame('CONNECT', {
+      'accept-version': '1.2', host: location.hostname, 'heart-beat': '0,0', Authorization: `Bearer ${token}`,
+    }));
+
+    ws.onmessage = ev => {
+      for (const raw of String(ev.data).split('\0')) {
+        const f = parse(raw);
+        if (!f) continue;
+        if (f.command === 'CONNECTED') {
+          this.retry = 0;
+          ws.send(frame('SUBSCRIBE', { id: 'chat', destination: '/user/queue/chat' }));
+          ws.send(frame('SUBSCRIBE', { id: 'notif', destination: '/user/queue/notifications' }));
+          if (this.everConnected) this.zone.run(() => this.reconnected$.next());
+          this.everConnected = true;
+        } else if (f.command === 'MESSAGE') {
+          let body: unknown;
+          try { body = JSON.parse(f.body); } catch { continue; }
+          const sub = f.headers['subscription'];
+          this.zone.run(() => {
+            if (sub === 'chat') this.chat$.next(body as ChatMessage);
+            else if (sub === 'notif') this.notifications$.next(body as Record<string, unknown>);
+          });
+        }
+      }
+    };
+
+    ws.onclose = () => {
+      if (this.ws !== ws || !this.wanted) return;
+      const delay = Math.min(30_000, 1000 * 2 ** this.retry++);
+      this.timer = setTimeout(() => this.open(), delay);
+    };
+  }
+}
+
+function frame(command: string, headers: Record<string, string>, body = ''): string {
+  return command + '\n' + Object.entries(headers).map(([k, v]) => `${k}:${v}`).join('\n') + '\n\n' + body + '\0';
+}
+
+function parse(raw: string): { command: string; headers: Record<string, string>; body: string } | null {
+  const text = raw.replace(/^\n+/, '');
+  if (!text) return null;
+  const split = text.indexOf('\n\n');
+  const head = split >= 0 ? text.slice(0, split) : text;
+  const body = split >= 0 ? text.slice(split + 2) : '';
+  const [command, ...lines] = head.split('\n');
+  const headers: Record<string, string> = {};
+  for (const l of lines) {
+    const i = l.indexOf(':');
+    if (i > 0) headers[l.slice(0, i)] = l.slice(i + 1);
+  }
+  return { command, headers, body };
+}

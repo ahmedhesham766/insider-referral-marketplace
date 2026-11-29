@@ -1,0 +1,24 @@
+package com.insider.referral.notification;
+
+/** Spec 10. Clients render localized text from the type + payload. */
+public enum NotificationType {
+    NEW_OPPORTUNITY_MATCH,
+    NEW_OPPORTUNITY_IN_COMPANY,
+    NEW_REQUEST,
+    REQUEST_STATUS_CHANGED,
+    REQUEST_EXPIRING_SOON,
+    NEW_CHAT_MESSAGE,
+    PAYMENT_DUE,
+    PAYMENT_REMINDER,
+    PAYMENT_MARKED_PAID,
+    PAYMENT_CONFIRMED,
+    PAYOUT_SENT,
+    COMMISSION_DUE,
+    COMMISSION_OVERDUE,
+    COMMISSION_CONFIRMED,
+    NEW_PROOF,
+    VERIFICATION_APPROVED,
+    VERIFICATION_REJECTED,
+    REPORT_OUTCOME,
+    ACCOUNT_BLOCKED
+}

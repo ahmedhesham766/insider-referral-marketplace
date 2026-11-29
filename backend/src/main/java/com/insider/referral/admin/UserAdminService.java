@@ -1,0 +1,159 @@
+package com.insider.referral.admin;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Map;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.insider.referral.common.ApiException;
+import com.insider.referral.common.AuditService;
+import com.insider.referral.company.Company;
+import com.insider.referral.company.CompanyRepository;
+import com.insider.referral.notification.NotificationService;
+import com.insider.referral.notification.NotificationType;
+import com.insider.referral.opportunity.OpportunityService;
+import com.insider.referral.opportunity.ReferrerOffer;
+import com.insider.referral.opportunity.ReferrerOfferRepository;
+import com.insider.referral.profile.CandidateProfile;
+import com.insider.referral.profile.CandidateProfileRepository;
+import com.insider.referral.profile.ReferrerPresenter;
+import com.insider.referral.profile.ReferrerProfile;
+import com.insider.referral.profile.ReferrerProfileRepository;
+import com.insider.referral.profile.ReferrerStats;
+import com.insider.referral.request.ReferralRequestService;
+import com.insider.referral.request.ReferralRequestService.Actor;
+import com.insider.referral.user.BlacklistEntry;
+import com.insider.referral.user.BlacklistRepository;
+import com.insider.referral.user.RefreshTokenRepository;
+import com.insider.referral.user.Role;
+import com.insider.referral.user.User;
+import com.insider.referral.user.UserRepository;
+
+/** Spec 7, 11: user search, block / unblock, blacklist. Every action is audit-logged. */
+@Service
+public class UserAdminService {
+    public record AdminUserDto(Long id, Role role, String fullName, String email, String phone, boolean phoneVerified,
+                               String linkedinUrl, User.Status status, Instant createdAt, Instant blockedAt,
+                               String blockedReason, String companyName, String roleTitle,
+                               ReferrerProfile.VerificationStatus verificationStatus,
+                               ReferrerProfile.DisplayMode displayMode, ReferrerStats referrerStats) {}
+
+    private final UserRepository users;
+    private final BlacklistRepository blacklist;
+    private final RefreshTokenRepository refreshTokens;
+    private final CandidateProfileRepository candidates;
+    private final ReferrerProfileRepository referrers;
+    private final CompanyRepository companies;
+    private final ReferrerOfferRepository offers;
+    private final OpportunityService opportunities;
+    private final ReferralRequestService requests;
+    private final ReferrerPresenter presenter;
+    private final NotificationService notifications;
+    private final AuditService audit;
+    private final Clock clock;
+
+    public UserAdminService(UserRepository users, BlacklistRepository blacklist, RefreshTokenRepository refreshTokens,
+                            CandidateProfileRepository candidates, ReferrerProfileRepository referrers,
+                            CompanyRepository companies, ReferrerOfferRepository offers, OpportunityService opportunities,
+                            ReferralRequestService requests, ReferrerPresenter presenter,
+                            NotificationService notifications, AuditService audit, Clock clock) {
+        this.users = users;
+        this.blacklist = blacklist;
+        this.refreshTokens = refreshTokens;
+        this.candidates = candidates;
+        this.referrers = referrers;
+        this.companies = companies;
+        this.offers = offers;
+        this.opportunities = opportunities;
+        this.requests = requests;
+        this.presenter = presenter;
+        this.notifications = notifications;
+        this.audit = audit;
+        this.clock = clock;
+    }
+
+    public Page<AdminUserDto> search(String q, Role role, User.Status status, int page, int size) {
+        String query = q == null || q.isBlank() ? null : q.trim();
+        return users.search(query, role, status, PageRequest.of(page, Math.min(size, 100))).map(u -> toDto(u, false));
+    }
+
+    public AdminUserDto get(Long userId) {
+        return toDto(users.findById(userId).orElseThrow(() -> ApiException.notFound("User")), true);
+    }
+
+    /**
+     * Block = can't log in (tokens revoked, every request rejected by the auth filter), phone + LinkedIn
+     * blacklisted against re-registration, open offers / requests closed with refunds and notifications.
+     */
+    @Transactional
+    public AdminUserDto block(Long adminId, Long userId, String reason) {
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        if (u.getRole() == Role.ADMIN) throw ApiException.forbidden("Admins can't be blocked here");
+        if (u.getStatus() == User.Status.BLOCKED) return toDto(u, true);
+        Instant now = Instant.now(clock);
+        u.setStatus(User.Status.BLOCKED);
+        u.setBlockedAt(now);
+        u.setBlockedReason(reason);
+
+        BlacklistEntry b = new BlacklistEntry();
+        b.setUserId(userId);
+        b.setPhone(u.getPhone());
+        b.setLinkedinUrl(u.getLinkedinUrl());
+        b.setReason(reason);
+        b.setCreatedAt(now);
+        blacklist.save(b);
+        refreshTokens.revokeAllForUser(userId);
+
+        int closed = 0;
+        if (u.getRole() == Role.REFERRER) {
+            for (ReferrerOffer o : offers.findByReferrerIdAndStatusNotOrderByCreatedAtDesc(userId, ReferrerOffer.Status.DELETED)) {
+                opportunities.deleteOffer(Actor.admin(adminId), o.getId());
+                closed++;
+            }
+        } else {
+            closed = requests.cancelForBlockedCandidate(userId, adminId);
+        }
+        notifications.notify(userId, NotificationType.ACCOUNT_BLOCKED, Map.of("reason", reason == null ? "" : reason));
+        audit.log(adminId, "USER_BLOCK", "user", userId, Map.of("reason", reason == null ? "" : reason, "closed", closed));
+        return toDto(u, true);
+    }
+
+    @Transactional
+    public AdminUserDto unblock(Long adminId, Long userId) {
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        if (u.getStatus() != User.Status.BLOCKED) return toDto(u, true);
+        u.setStatus(User.Status.ACTIVE);
+        u.setBlockedAt(null);
+        u.setBlockedReason(null);
+        blacklist.deleteByUserId(userId);
+        audit.log(adminId, "USER_UNBLOCK", "user", userId, null);
+        return toDto(u, true);
+    }
+
+    private AdminUserDto toDto(User u, boolean withStats) {
+        String name = null, company = null, roleTitle = null;
+        ReferrerProfile.VerificationStatus vs = null;
+        ReferrerProfile.DisplayMode dm = null;
+        ReferrerStats stats = null;
+        if (u.getRole() == Role.CANDIDATE) {
+            name = candidates.findById(u.getId()).map(CandidateProfile::getFullName).orElse(null);
+        } else if (u.getRole() == Role.REFERRER) {
+            ReferrerProfile p = referrers.findById(u.getId()).orElse(null);
+            if (p != null) {
+                name = p.getFullName();
+                roleTitle = p.getRoleTitle();
+                vs = p.getVerificationStatus();
+                dm = p.getDisplayMode();
+                company = p.getCompanyId() == null ? null : companies.findById(p.getCompanyId()).map(Company::getName).orElse(null);
+                if (withStats) stats = presenter.stats(u.getId());
+            }
+        }
+        return new AdminUserDto(u.getId(), u.getRole(), name, u.getEmail(), u.getPhone(), u.isPhoneVerified(),
+                u.getLinkedinUrl(), u.getStatus(), u.getCreatedAt(), u.getBlockedAt(), u.getBlockedReason(), company,
+                roleTitle, vs, dm, stats);
+    }
+}

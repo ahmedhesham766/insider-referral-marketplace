@@ -1,0 +1,157 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import {
+  AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
+  FileInfo, FilePurpose, HistoryEntry, Interest, Me, MyOffer, OfferCard, Opportunity, Page, PayoutPreview,
+  PointsBalance, ReferrerProfile, RegisterRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
+  Verification, ChatMessage, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
+  Report, ReportReason, ReportStatus, ReportAction, ReportCase, Rating, AdminUser, AdminStats, Role,
+} from './api.models';
+
+const B = '/api/v1';
+
+function params(obj: Record<string, unknown>): HttpParams {
+  let p = new HttpParams();
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined || v === null || v === '') continue;
+    if (Array.isArray(v)) v.forEach(x => (p = p.append(k, String(x))));
+    else p = p.set(k, String(v));
+  }
+  return p;
+}
+
+/** One method per operationId in /api/openapi.yaml. */
+@Injectable({ providedIn: 'root' })
+export class Api {
+  private http = inject(HttpClient);
+
+  // auth
+  register(body: RegisterRequest) { return this.http.post<TokenResponse>(`${B}/auth/register`, body); }
+  login(email: string, password: string) { return this.http.post<TokenResponse>(`${B}/auth/login`, { email, password }); }
+  refresh(refreshToken: string) { return this.http.post<TokenResponse>(`${B}/auth/refresh`, { refreshToken }); }
+  logout() { return this.http.post<void>(`${B}/auth/logout`, {}); }
+  sendPhoneOtp() { return this.http.post<void>(`${B}/auth/phone/otp`, {}); }
+  verifyPhone(code: string) { return this.http.post<Me>(`${B}/auth/phone/verify`, { code }); }
+  me() { return this.http.get<Me>(`${B}/me`); }
+
+  // profiles
+  candidateProfile() { return this.http.get<CandidateProfile>(`${B}/candidate/profile`); }
+  updateCandidateProfile(body: { fullName?: string; defaultCvFileId?: number }) {
+    return this.http.put<CandidateProfile>(`${B}/candidate/profile`, body);
+  }
+  interests() { return this.http.get<Interest[]>(`${B}/candidate/interests`); }
+  replaceInterests(interests: Interest[]) { return this.http.put<Interest[]>(`${B}/candidate/interests`, { interests }); }
+  points() { return this.http.get<PointsBalance>(`${B}/candidate/points`); }
+  referrerProfile() { return this.http.get<ReferrerProfile>(`${B}/referrer/profile`); }
+  updateReferrerProfile(body: Partial<Pick<ReferrerProfile, 'fullName' | 'photoFileId' | 'displayMode' | 'payoutMode' | 'instapayNumber'>>) {
+    return this.http.put<ReferrerProfile>(`${B}/referrer/profile`, body);
+  }
+  payoutPreview(price?: number) { return this.http.get<PayoutPreview>(`${B}/referrer/payout-preview`, { params: params({ price }) }); }
+
+  // files
+  upload(purpose: FilePurpose, file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<FileInfo>(`${B}/files`, form, { params: params({ purpose }) });
+  }
+  downloadUrl(id: number) { return this.http.get<DownloadUrl>(`${B}/files/${id}/download-url`); }
+
+  // verification
+  currentVerification() { return this.http.get<Verification>(`${B}/referrer/verification`); }
+  startVerification(companyName: string, roleTitle: string) {
+    return this.http.post<Verification>(`${B}/referrer/verification`, { companyName, roleTitle });
+  }
+
+  // opportunities
+  companies(q?: string) { return this.http.get<Company[]>(`${B}/companies`, { params: params({ q }) }); }
+  searchOpportunities(f: { q?: string; companyId?: number; roleCategory?: string; seniority?: string; location?: string; page?: number; size?: number }) {
+    return this.http.get<Page<Opportunity>>(`${B}/opportunities`, { params: params(f) });
+  }
+  opportunity(id: number) { return this.http.get<Opportunity>(`${B}/opportunities/${id}`); }
+  createOpportunity(body: CreateOpportunity) { return this.http.post<Opportunity>(`${B}/opportunities`, body); }
+  deleteOpportunity(id: number) { return this.http.delete<void>(`${B}/opportunities/${id}`); }
+  offers(opportunityId: number) { return this.http.get<OfferCard[]>(`${B}/opportunities/${opportunityId}/offers`); }
+  joinOpportunity(opportunityId: number, body: { price?: number; capacity: number }) {
+    return this.http.post<OfferCard>(`${B}/opportunities/${opportunityId}/offers`, body);
+  }
+  myOffers() { return this.http.get<MyOffer[]>(`${B}/referrer/offers`); }
+  updateOffer(offerId: number, body: { price?: number; capacity?: number }) { return this.http.patch<OfferCard>(`${B}/offers/${offerId}`, body); }
+  deleteOffer(offerId: number) { return this.http.delete<void>(`${B}/offers/${offerId}`); }
+  clearOffer(offerId: number) { return this.http.post<{ offerId: number; closedRequests: number }>(`${B}/offers/${offerId}/clear`, {}); }
+
+  // requests
+  requests(status?: RequestStatus[], page = 0, size = 50) {
+    return this.http.get<RequestView[]>(`${B}/requests`, { params: params({ status, page, size }) });
+  }
+  createRequest(body: CreateRequest) { return this.http.post<RequestView>(`${B}/requests`, body); }
+  request(id: number) { return this.http.get<RequestView>(`${B}/requests/${id}`); }
+  history(id: number) { return this.http.get<HistoryEntry[]>(`${B}/requests/${id}/history`); }
+  openRequest(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/open`, {}); }
+  accept(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/accept`, {}); }
+  reject(id: number, reason: RejectionReason, feedback?: string) {
+    return this.http.post<RequestView>(`${B}/requests/${id}/reject`, { reason, feedback });
+  }
+  markReferred(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/referred`, {}); }
+  markInterview(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/interview`, {}); }
+  confirmInterview(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/interview/confirm`, {}); }
+  markNotSelected(id: number, note?: string) { return this.http.post<RequestView>(`${B}/requests/${id}/not-selected`, { note }); }
+
+  // notifications
+  notifications(page = 0, size = 30) { return this.http.get<AppNotification[]>(`${B}/notifications`, { params: params({ page, size }) }); }
+  unreadCount() { return this.http.get<{ count: number }>(`${B}/notifications/unread-count`); }
+  markRead(id: number) { return this.http.post<void>(`${B}/notifications/${id}/read`, {}); }
+  markAllRead() { return this.http.post<void>(`${B}/notifications/read-all`, {}); }
+
+  // admin
+  verificationQueue() { return this.http.get<AdminVerification[]>(`${B}/admin/verifications`); }
+  approveVerification(id: number) { return this.http.post<AdminVerification>(`${B}/admin/verifications/${id}/approve`, {}); }
+  rejectVerification(id: number, reason: string) { return this.http.post<AdminVerification>(`${B}/admin/verifications/${id}/reject`, { reason }); }
+  settings() { return this.http.get<Record<string, string>>(`${B}/admin/settings`); }
+
+  // ---- phase 5: chat + proofs
+  chat(requestId: number, afterId?: number) { return this.http.get<ChatMessage[]>(`${B}/requests/${requestId}/chat`, { params: params({ afterId }) }); }
+  sendChat(requestId: number, body?: string, attachmentFileId?: number) {
+    return this.http.post<ChatMessage>(`${B}/requests/${requestId}/chat`, { body, attachmentFileId });
+  }
+  proofs(requestId: number) { return this.http.get<Proof[]>(`${B}/requests/${requestId}/proofs`); }
+  addProof(requestId: number, type: ProofType, fileId: number) { return this.http.post<Proof>(`${B}/requests/${requestId}/proofs`, { type, fileId }); }
+  markReferredWithProof(id: number, proofFileId?: number) { return this.http.post<RequestView>(`${B}/requests/${id}/referred`, { proofFileId }); }
+
+  // ---- phase 6: payments
+  payment(requestId: number) { return this.http.get<Payment>(`${B}/requests/${requestId}/payment`); }
+  markPaid(requestId: number, fileId: number) { return this.http.post<Payment>(`${B}/requests/${requestId}/payment/mark-paid`, { fileId }); }
+  confirmPaymentReceived(requestId: number) { return this.http.post<Payment>(`${B}/requests/${requestId}/payment/confirm`, {}); }
+  remindCandidate(requestId: number) { return this.http.post<Payment>(`${B}/requests/${requestId}/payment/remind`, {}); }
+  myCommissions() { return this.http.get<Commission[]>(`${B}/referrer/commissions`); }
+  uploadCommissionProof(id: number, fileId: number) { return this.http.post<Commission>(`${B}/referrer/commissions/${id}/proof`, { fileId }); }
+
+  // ---- phase 7: reports, ratings
+  createReport(requestId: number, reason: ReportReason, description: string, attachmentFileIds: number[]) {
+    return this.http.post<Report>(`${B}/requests/${requestId}/reports`, { reason, description, attachmentFileIds });
+  }
+  disputeInterview(requestId: number, description?: string) {
+    return this.http.post<Report>(`${B}/requests/${requestId}/interview/dispute`, { description });
+  }
+  myRating(requestId: number) { return this.http.get<Rating>(`${B}/requests/${requestId}/rating`); }
+  rate(requestId: number, stars: number, comment?: string) { return this.http.post<Rating>(`${B}/requests/${requestId}/rating`, { stars, comment }); }
+
+  // ---- admin (phases 6-7)
+  adminPayments(status?: PaymentStatus, mode?: PayoutMode) { return this.http.get<Payment[]>(`${B}/admin/payments`, { params: params({ status, mode }) }); }
+  adminConfirmPayment(id: number) { return this.http.post<Payment>(`${B}/admin/payments/${id}/confirm`, {}); }
+  adminPayout(id: number, reference: string) { return this.http.post<Payment>(`${B}/admin/payments/${id}/payout`, { reference }); }
+  adminCommissions(status: CommissionStatus) { return this.http.get<Commission[]>(`${B}/admin/commissions`, { params: params({ status }) }); }
+  adminConfirmCommission(id: number) { return this.http.post<Commission>(`${B}/admin/commissions/${id}/confirm`, {}); }
+  adminReports(status: ReportStatus) { return this.http.get<Report[]>(`${B}/admin/reports`, { params: params({ status }) }); }
+  adminReportCase(id: number) { return this.http.get<ReportCase>(`${B}/admin/reports/${id}`); }
+  adminResolveReport(id: number, action: ReportAction, resolution?: string) {
+    return this.http.post<Report>(`${B}/admin/reports/${id}/resolve`, { action, resolution });
+  }
+  adminUsers(f: { q?: string; role?: Role; status?: 'ACTIVE' | 'BLOCKED'; page?: number }) {
+    return this.http.get<Page<AdminUser>>(`${B}/admin/users`, { params: params({ ...f, size: 30 }) });
+  }
+  adminUser(id: number) { return this.http.get<AdminUser>(`${B}/admin/users/${id}`); }
+  adminBlock(id: number, reason: string) { return this.http.post<AdminUser>(`${B}/admin/users/${id}/block`, { reason }); }
+  adminUnblock(id: number) { return this.http.post<AdminUser>(`${B}/admin/users/${id}/unblock`, {}); }
+  adminStats() { return this.http.get<AdminStats>(`${B}/admin/stats`); }
+  updateSettings(values: Record<string, string>) { return this.http.put<Record<string, string>>(`${B}/admin/settings`, values); }
+}

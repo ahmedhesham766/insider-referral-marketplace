@@ -1,0 +1,43 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
+import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
+
+@Component({
+  selector: 'app-login',
+  standalone: true,
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe],
+  template: `
+    <main class="container narrow">
+      <form class="card stack" [formGroup]="form" (ngSubmit)="submit()">
+        <h1>{{ 'auth.loginTitle' | t }}</h1>
+        @if (error()) { <div class="notice bad">{{ error() }}</div> }
+        <label>{{ 'auth.email' | t }} <input type="email" formControlName="email" autocomplete="email" dir="ltr"></label>
+        <label>{{ 'auth.password' | t }} <input type="password" formControlName="password" autocomplete="current-password"></label>
+        <button type="submit" [disabled]="form.invalid || busy()">{{ 'nav.login' | t }}</button>
+        <p class="muted small">{{ 'auth.noAccount' | t }} <a routerLink="/register">{{ 'nav.register' | t }}</a></p>
+      </form>
+    </main>`,
+})
+export class LoginComponent {
+  private auth = inject(AuthService);
+  private router = inject(Router);
+  private i18n = inject(I18n);
+  busy = signal(false);
+  error = signal('');
+  form = inject(FormBuilder).nonNullable.group({
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', Validators.required],
+  });
+
+  submit() {
+    this.busy.set(true);
+    this.error.set('');
+    const { email, password } = this.form.getRawValue();
+    this.auth.login(email, password).subscribe({
+      next: t => this.router.navigateByUrl(this.auth.homeFor(t.user)),
+      error: e => { this.error.set(this.i18n.error(e)); this.busy.set(false); },
+    });
+  }
+}

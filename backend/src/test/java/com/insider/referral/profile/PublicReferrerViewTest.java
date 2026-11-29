@@ -1,0 +1,60 @@
+package com.insider.referral.profile;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.lang.reflect.RecordComponent;
+import java.util.Arrays;
+
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+/** Spec 13: anonymous referrers never expose name, photo, LinkedIn or user id to candidates. */
+class PublicReferrerViewTest {
+
+    private static ReferrerProfile profile(ReferrerProfile.DisplayMode mode) {
+        ReferrerProfile p = new ReferrerProfile();
+        p.setUserId(4242L);
+        p.setFullName("Mona Secret-Name");
+        p.setPhotoFileId(777L);
+        p.setCompanyId(1L);
+        p.setRoleTitle("Senior Backend Engineer");
+        p.setDisplayMode(mode);
+        p.setVerificationStatus(ReferrerProfile.VerificationStatus.VERIFIED);
+        return p;
+    }
+
+    @Test
+    void anonymousHidesIdentity() throws Exception {
+        PublicReferrerView v = PublicReferrerView.of(profile(ReferrerProfile.DisplayMode.ANONYMOUS), "Acme",
+                "https://www.linkedin.com/in/mona-secret", ReferrerStats.EMPTY);
+
+        assertThat(v.anonymous()).isTrue();
+        assertThat(v.displayName()).isEqualTo("Anonymous Senior Backend Engineer");
+        assertThat(v.photoFileId()).isNull();
+        assertThat(v.linkedinUrl()).isNull();
+        assertThat(v.companyName()).isEqualTo("Acme");
+        assertThat(v.roleTitle()).isEqualTo("Senior Backend Engineer");
+        assertThat(v.verifiedProfile()).isTrue();
+
+        String json = new ObjectMapper().writeValueAsString(v);
+        assertThat(json).doesNotContain("Mona").doesNotContain("Secret").doesNotContain("mona-secret")
+                .doesNotContain("4242").doesNotContain("777");
+    }
+
+    @Test
+    void publicShowsIdentity() {
+        PublicReferrerView v = PublicReferrerView.of(profile(ReferrerProfile.DisplayMode.PUBLIC), "Acme",
+                "https://www.linkedin.com/in/mona-secret", ReferrerStats.EMPTY);
+        assertThat(v.anonymous()).isFalse();
+        assertThat(v.displayName()).isEqualTo("Mona Secret-Name");
+        assertThat(v.photoFileId()).isEqualTo(777L);
+        assertThat(v.linkedinUrl()).isEqualTo("https://www.linkedin.com/in/mona-secret");
+    }
+
+    @Test
+    void viewHasNoUserIdField() {
+        assertThat(Arrays.stream(PublicReferrerView.class.getRecordComponents()).map(RecordComponent::getName))
+                .doesNotContain("userId", "id", "referrerId", "email", "phone", "instapayNumber");
+    }
+}
