@@ -87,11 +87,11 @@ export class Realtime {
   }
 }
 
-function frame(command: string, headers: Record<string, string>, body = ''): string {
+export function frame(command: string, headers: Record<string, string>, body = ''): string {
   return command + '\n' + Object.entries(headers).map(([k, v]) => `${k}:${v}`).join('\n') + '\n\n' + body + '\0';
 }
 
-function parse(raw: string): { command: string; headers: Record<string, string>; body: string } | null {
+export function parse(raw: string): { command: string; headers: Record<string, string>; body: string } | null {
   const text = raw.replace(/^\n+/, '');
   if (!text) return null;
   const split = text.indexOf('\n\n');

@@ -7,10 +7,10 @@ Two-sided platform (Egypt): verified employees (referrers) review candidates' CV
 good matches to HR; the candidate pays after landing an interview; the platform takes a commission.
 
 ```
-/api       OpenAPI contract (source for generated web + mobile clients)
+/api       OpenAPI contract (the API both clients follow)
 /backend   Java 21, Spring Boot 3.3, PostgreSQL, Flyway, JWT, STOMP WebSocket, S3/MinIO
 /web       Angular 19 app (candidates, referrers, admin panel), Arabic RTL + English
-/mobile    Flutter app (Android + iOS, candidates + referrers)    — not started yet
+/mobile    Flutter app (Android + iOS) — not started; tool/sync_i18n.js shares the web translations
 ```
 
 ## Quick start without Docker (dev)
@@ -32,19 +32,18 @@ API_TARGET=http://localhost:8090 npm start     # http://localhost:4200
 
 Admin login: `admin@local.test` / `admin12345`. Phone OTP codes appear in the backend log as `[DEV SMS]`.
 
-## Run locally
-
-Requires Docker for the full stack:
+## Run locally with Docker
 
 ```bash
 docker compose up --build
 ```
 
+- Web app: http://localhost:4200 (nginx serving the built Angular app, proxying `/api` and `/ws`)
 - API: http://localhost:8080 (health: `/actuator/health`)
 - MinIO console: http://localhost:9001 (minioadmin / minioadmin)
 - Mailpit (dev inbox for notification emails): http://localhost:8025
 - Seeded admin: `admin@local.test` / `admin12345` (set via `ADMIN_EMAIL` / `ADMIN_PASSWORD`)
-- Phone OTP codes are printed in the backend log (`[DEV SMS]`) until a real SMS gateway is plugged in (`SmsSender`).
+- Phone OTP codes are printed in the backend log (`[DEV SMS]`) because `SMS_PROVIDER` defaults to `log`.
 
 Backend only (needs PostgreSQL on :5432 and MinIO on :9000, e.g. `docker compose up db minio minio-init`):
 
@@ -53,11 +52,36 @@ cd backend
 mvn spring-boot:run
 ```
 
+## Production
+
+```bash
+cp .env.example .env      # fill in every value; put the Firebase key at secrets/fcm.json if PUSH_PROVIDER=fcm
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Caddy terminates HTTPS for `DOMAIN` (and `files.DOMAIN` for signed file downloads), nginx serves the web app
+on the same origin as the API, and Docker Compose refuses to start while a required value in `.env` is missing. **These compose
+files have not been run yet** — try them on a staging server first.
+
+| Setting | Values |
+|---|---|
+| `SMS_PROVIDER` | `log` (dev), `twilio` (`TWILIO_*`), `http` (`SMS_HTTP_URL` + `SMS_HTTP_TOKEN`: JSON `{to,text,sender}`, fits most Egyptian gateways) |
+| `PUSH_PROVIDER` | `log` (dev), `fcm` (`FCM_CREDENTIALS_FILE` = Firebase service-account JSON; dead device tokens are removed) |
+| `MAIL_*` | SMTP for the bilingual HTML emails (links use `WEB_BASE_URL`) |
+| `COOKIE_SECURE` | `true` behind HTTPS |
+| `RATE_LIMIT_STORE` | `db` (default, shared by all instances) or `memory` |
+| `WS_RELAY_HOST` | RabbitMQ (STOMP plugin) host when running more than one backend instance |
+
+**Sessions:** browsers get the refresh token only as an HttpOnly, SameSite=Strict cookie; the short-lived access
+token stays in memory, so a reload refreshes through the cookie. Mobile clients send `X-Client: mobile` and get
+the refresh token in the body. **Several instances:** rate limits live in PostgreSQL, scheduled jobs take a
+PostgreSQL advisory lock so each runs once, and live messages can go through RabbitMQ.
+
 ## Tests
 
 ```bash
-cd backend
-mvn test
+cd backend && mvn test          # 98 tests, incl. end-to-end on real PostgreSQL
+cd web && npm run test:ci       # 16 tests in headless Chrome
 ```
 
 Integration tests run against real PostgreSQL: Testcontainers when Docker is available, otherwise
@@ -71,7 +95,11 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 | `ReferralLifecycleIntegrationTest` | HTTP end-to-end: sign-up, phone OTP, LinkedIn verification by admin, dedup, anonymity, full lifecycle, CLEAR refund, authorization |
 | `Phases5to7IntegrationTest` | HTTP end-to-end: chat (masking, attachments, access), proofs, Direct + Via-platform payments, commission dues and the overdue accept-block, interview dispute resolved by admin, report → block (blacklist, cancellations, refunds, login refused), unblock, ratings, admin stats |
 | `ContactMaskerTest` | phones (incl. Arabic digits), emails (incl. "at/dot"), WhatsApp / Telegram / LinkedIn links masked; normal text untouched |
+| `AuthHardeningIntegrationTest` | refresh cookie (HttpOnly, rotation, reuse rejected, logout), mobile token in body, failed logins counted across rollbacks |
+| `NotificationTextsTest` | every notification has Arabic + English text; emails are RTL for Arabic and escape user text |
 | `ApiSpecTest` | OpenAPI file is consistent |
+| web: `auth.interceptor.spec` | refresh after reload via cookie, one shared refresh for parallel 401s, sign-out when refresh fails |
+| web: `i18n.service.spec`, `shared.spec`, `realtime.service.spec` | AR/EN parity and RTL, error-code messages, anonymous label, route guards, live-message frames |
 
 ## Phase status
 
