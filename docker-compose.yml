@@ -51,7 +51,13 @@ services:
       JWT_SECRET: change-me-change-me-change-me-change-me-change-me-0123456789
       ADMIN_EMAIL: admin@local.test
       ADMIN_PASSWORD: admin12345
+      RATE_LIMIT_STORE: db
     ports: ["8080:8080"]
+
+  web:
+    build: ./web
+    depends_on: [app]
+    ports: ["4200:80"]
 
 volumes:
   dbdata:

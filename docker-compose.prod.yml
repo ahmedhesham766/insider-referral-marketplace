@@ -1,0 +1,80 @@
+# Production stack: Caddy (automatic HTTPS) -> web (nginx + Angular, proxies /api and /ws) -> app.
+# Usage: cp .env.example .env  (fill every value)  &&  docker compose -f docker-compose.prod.yml up -d --build
+# NOT yet run end-to-end (no Docker on the machine it was written on) — test on a staging server first.
+services:
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    command: >
+      sh -c "printf '%s {\n  reverse_proxy web:80\n}\nfiles.%s {\n  reverse_proxy minio:9000\n}\n' $$DOMAIN $$DOMAIN > /etc/caddy/Caddyfile && caddy run --config /etc/caddy/Caddyfile"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    volumes: [caddy_data:/data]
+    depends_on: [web]
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    depends_on: [app]
+    restart: unless-stopped
+
+  app:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/referral
+      DB_USER: referral
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (48+ random chars)}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      CORS_ORIGINS: https://${DOMAIN}
+      WEB_BASE_URL: https://${DOMAIN}
+      COOKIE_SECURE: "true"
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: https://files.${DOMAIN}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+      MAIL_ENABLED: "true"
+      MAIL_HOST: ${MAIL_HOST:?set MAIL_HOST}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "true"
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
+      SMS_PROVIDER: ${SMS_PROVIDER:?set SMS_PROVIDER (twilio or http)}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      SMS_HTTP_URL: ${SMS_HTTP_URL:-}
+      SMS_HTTP_TOKEN: ${SMS_HTTP_TOKEN:-}
+      PUSH_PROVIDER: ${PUSH_PROVIDER:-log}
+      FCM_CREDENTIALS_FILE: /run/secrets/fcm.json
+    volumes:
+      - ./secrets:/run/secrets:ro
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: referral
+      POSTGRES_USER: referral
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U referral"], interval: 5s, retries: 10 }
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+    volumes: [miniodata:/data]
+    restart: unless-stopped
+
+volumes:
+  dbdata:
+  miniodata:
+  caddy_data:

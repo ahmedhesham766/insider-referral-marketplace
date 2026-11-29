@@ -9,3 +9,4 @@ mobile/build/
 web/.angular/
 web/dist/
 web/node_modules/
+secrets/
