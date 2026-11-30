@@ -321,4 +321,6 @@ export const AR: Record<string, string> = {
   'err.JOB_LINK_REQUIRED': "حط لينك إعلان الوظيفة، أو علّم إنها وظيفة داخلية.",
   'err.DEADLINE_IN_PAST': "آخر ميعاد مينفعش يكون فات.",
   'err.DEADLINE_PASSED': "آخر ميعاد للتقديم على الفرصة دي فات.",
+  'opp.messagePlaceholder': "مثلاً: حليت 300 مسألة على LeetCode، وعندي سنتين خبرة Java، وعملت API للمدفوعات",
+  'opp.messageHint': "كام سطر عن ليه إنت مناسب: إنجازات، مهارات، مشاريع. الموظف بيشوفها قبل ما يفتح الـCV بتاعك.",
 };

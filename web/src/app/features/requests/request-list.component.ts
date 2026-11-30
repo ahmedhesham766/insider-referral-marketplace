@@ -33,6 +33,9 @@ const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFER
                   {{ isReferrer ? r.candidate?.fullName : (r.referrer | refName) }} ·
                   {{ i18n.date(r.createdAt) }}
                 </span>
+                @if (isReferrer && r.message) {
+                  <span class="small user-text" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">“{{ r.message }}”</span>
+                }
                 @if (r.expiresAt) { <span class="small muted">{{ 'req.expires' | t: { t: i18n.date(r.expiresAt) } }}</span> }
               </div>
               <div class="row">

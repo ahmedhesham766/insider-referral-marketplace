@@ -111,7 +111,8 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
             <p class="muted">{{ s.referrer | refName }} · {{ i18n.money(s.price) }}</p>
           }
           <label>{{ 'opp.message' | t }} <span class="muted small">({{ 'common.optional' | t }})</span>
-            <textarea name="msg" [(ngModel)]="message" maxlength="2000"></textarea>
+            <textarea name="msg" [(ngModel)]="message" maxlength="2000" rows="3" [placeholder]="'opp.messagePlaceholder' | t"></textarea>
+            <span class="muted small">{{ 'opp.messageHint' | t }}</span>
           </label>
           <label>{{ 'opp.useOtherCv' | t }} <span class="muted small">({{ 'common.optional' | t }})</span>
             <input type="file" accept="application/pdf" (change)="pickCv($event)">

@@ -321,4 +321,6 @@ export const EN: Record<string, string> = {
   'err.JOB_LINK_REQUIRED': "Add the link to the job post, or mark the role as internal.",
   'err.DEADLINE_IN_PAST': "The deadline can't be in the past.",
   'err.DEADLINE_PASSED': "The deadline for this opportunity has passed.",
+  'opp.messagePlaceholder': "e.g. Solved 300 LeetCode problems, 2 years of Java, built a payments API",
+  'opp.messageHint': "A few lines on why you fit: achievements, skills, projects. The referrer sees it before opening your CV.",
 };
