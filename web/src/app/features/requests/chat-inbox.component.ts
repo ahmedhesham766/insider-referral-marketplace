@@ -7,26 +7,26 @@ import { ChatSummary } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Realtime } from '../../core/realtime.service';
-import { ReferrerNamePipe, StatusBadgeComponent } from '../../shared/shared';
+import { ReferrerNamePipe, StatusBadgeComponent, SkeletonComponent } from '../../shared/shared';
 
 /** Every conversation on the side the user acts as, newest activity first, with unread counts. */
 @Component({
   selector: 'app-chat-inbox',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, ReferrerNamePipe, StatusBadgeComponent],
+  imports: [RouterLink, TranslatePipe, ReferrerNamePipe, StatusBadgeComponent, SkeletonComponent],
   styles: [`
     .conv { display: flex; gap: .75rem; align-items: center; color: inherit; text-decoration: none; }
     .conv.unread strong, .conv.unread .preview { font-weight: 700; color: var(--text); }
     .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
     .preview { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .9rem; }
     .side { display: flex; flex-direction: column; align-items: flex-end; gap: .3rem; flex: none; }
-    .count { background: var(--brand); color: #fff; border-radius: 999px; font-size: .75rem; padding: 0 .5rem; min-width: 1.4rem; text-align: center; }
+    .count { background: var(--brand); color: var(--brand-ink); border-radius: 999px; font-size: .75rem; padding: 0 .5rem; min-width: 1.4rem; text-align: center; }
   `],
   template: `
     <main class="container stack">
       <h1>{{ 'inbox.title' | t }}</h1>
       @if (items(); as list) {
-        @if (list.length === 0) { <p class="muted">{{ 'inbox.empty' | t }}</p> }
+        @if (list.length === 0) { <div class="empty"><span class="icon" aria-hidden="true">💬</span><span>{{ 'inbox.empty' | t }}</span></div> }
         <div class="stack">
           @for (c of list; track c.request.id) {
             <a class="card conv" [class.unread]="c.unread > 0" [routerLink]="['/requests', c.request.id]">
@@ -57,7 +57,7 @@ import { ReferrerNamePipe, StatusBadgeComponent } from '../../shared/shared';
           }
         </div>
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
     </main>`,
 })

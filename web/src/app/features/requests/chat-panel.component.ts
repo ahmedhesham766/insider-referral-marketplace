@@ -23,9 +23,9 @@ const EDIT_WINDOW_MS = 15 * 60 * 1000;
   imports: [FormsModule, TranslatePipe],
   styles: [`
     .log { max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; padding: .25rem; }
-    .msg { max-width: 80%; padding: .5rem .75rem; border-radius: 12px; background: #eef0f3; align-self: flex-start; }
-    .msg.mine { background: var(--brand-soft); align-self: flex-end; }
-    .msg.platform { background: #fff4e0; align-self: center; max-width: 90%; border: 1px solid #f3d9a4; }
+    .msg { max-width: 80%; padding: .55rem .8rem; border-radius: 14px; border-end-start-radius: 4px; background: var(--bubble); align-self: flex-start; }
+    .msg.mine { background: var(--bubble-mine); align-self: flex-end; border-end-start-radius: 14px; border-end-end-radius: 4px; }
+    .msg.platform { background: var(--bubble-platform); align-self: center; max-width: 90%; border: 1px solid var(--line); border-radius: 12px; }
     .msg.deleted { background: transparent; border: 1px dashed var(--line); color: var(--muted); font-style: italic; }
     .meta { font-size: .72rem; color: var(--muted); margin-top: .15rem; display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
     .seen { color: var(--brand); font-weight: 700; }

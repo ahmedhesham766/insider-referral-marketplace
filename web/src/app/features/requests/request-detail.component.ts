@@ -7,7 +7,7 @@ import { Api } from '../../core/api.service';
 import { HistoryEntry, Rating, RejectionReason, ReportReason, RequestStatus, RequestView } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
-import { ReferrerNamePipe, StatusBadgeComponent, Toast, TrackRecordComponent } from '../../shared/shared';
+import { ReferrerNamePipe, StatusBadgeComponent, Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/shared';
 import { ChatPanelComponent } from './chat-panel.component';
 import { PaymentPanelComponent } from './payment-panel.component';
 import { ProofsPanelComponent } from './proofs-panel.component';
@@ -20,12 +20,12 @@ const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETE
   selector: 'app-request-detail',
   standalone: true,
   imports: [FormsModule, RouterLink, TranslatePipe, StatusBadgeComponent, TrackRecordComponent, ReferrerNamePipe,
-    ChatPanelComponent, PaymentPanelComponent, ProofsPanelComponent],
+    ChatPanelComponent, PaymentPanelComponent, ProofsPanelComponent, SkeletonComponent],
   styles: [`
     .layout { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
     @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
-    .stars button { font-size: 1.6rem; background: none; border: 0; padding: 0 .1rem; color: #c9ccd3; }
-    .stars button.on { color: #f5a623; }
+    .stars button { font-size: 1.6rem; background: none; border: 0; padding: 0 .1rem; color: var(--line-strong); }
+    .stars button.on { color: var(--star); }
   `],
   template: `
     <main class="container stack">
@@ -154,7 +154,7 @@ const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETE
           </div>
         </div>
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
 
       <dialog #rejectDlg>

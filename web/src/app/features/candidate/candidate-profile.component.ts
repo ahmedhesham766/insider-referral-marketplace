@@ -3,12 +3,12 @@ import { FormsModule } from '@angular/forms';
 import { Api } from '../../core/api.service';
 import { CandidateProfile, Company, Interest, PointsBalance } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
-import { ROLE_CATEGORIES, SENIORITIES, Toast } from '../../shared/shared';
+import { ROLE_CATEGORIES, SENIORITIES, Toast, SkeletonComponent } from '../../shared/shared';
 
 @Component({
   selector: 'app-candidate-profile',
   standalone: true,
-  imports: [FormsModule, TranslatePipe],
+  imports: [FormsModule, TranslatePipe, SkeletonComponent],
   template: `
     <main class="container stack">
       <h1>{{ 'candidate.profileTitle' | t }}</h1>
@@ -65,7 +65,7 @@ import { ROLE_CATEGORIES, SENIORITIES, Toast } from '../../shared/shared';
           </div>
         </section>
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
     </main>`,
 })

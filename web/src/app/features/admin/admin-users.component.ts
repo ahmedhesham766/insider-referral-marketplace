@@ -28,7 +28,7 @@ import { Toast, TrackRecordComponent } from '../../shared/shared';
         <button type="submit">{{ 'common.search' | t }}</button>
       </form>
       @if (page(); as p) {
-        @if (p.content.length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+        @if (p.content.length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
         <div class="card" style="overflow-x:auto"><table><tbody>
           @for (u of p.content; track u.id) {
             <tr>
@@ -140,7 +140,7 @@ export class AdminUserComponent implements OnInit {
       <a routerLink="/admin/users" class="small">← {{ 'common.back' | t }}</a>
       <h1>{{ 'admin.blacklistTitle' | t }}</h1>
       <p class="muted small">{{ 'admin.blacklistText' | t }}</p>
-      @if (items().length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+      @if (items().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
       <div class="card" style="overflow-x:auto"><table><tbody>
         @for (b of items(); track b.id) {
           <tr>

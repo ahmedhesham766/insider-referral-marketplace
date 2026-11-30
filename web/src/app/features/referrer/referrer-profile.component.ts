@@ -4,12 +4,12 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { DisplayMode, PayoutMode, PayoutPreview, ReferrerProfile } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
-import { Toast, TrackRecordComponent } from '../../shared/shared';
+import { Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/shared';
 
 @Component({
   selector: 'app-referrer-profile',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent],
+  imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, SkeletonComponent],
   template: `
     <main class="container stack">
       <h1>{{ 'ref.profileTitle' | t }}</h1>
@@ -62,7 +62,7 @@ import { Toast, TrackRecordComponent } from '../../shared/shared';
         </div>
         <div><button (click)="save()">{{ 'common.save' | t }}</button></div>
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
     </main>`,
 })

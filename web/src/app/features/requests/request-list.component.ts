@@ -3,14 +3,14 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { RequestStatus, RequestView, TERMINAL_STATUSES } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
-import { ReferrerNamePipe, StatusBadgeComponent } from '../../shared/shared';
+import { ReferrerNamePipe, StatusBadgeComponent, SkeletonComponent } from '../../shared/shared';
 
 const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFERRED', 'INTERVIEW_SCHEDULED', 'PAID'];
 
 @Component({
   selector: 'app-request-list',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, StatusBadgeComponent, ReferrerNamePipe],
+  imports: [RouterLink, TranslatePipe, StatusBadgeComponent, ReferrerNamePipe, SkeletonComponent],
   template: `
     <main class="container stack">
       <div class="row spread">
@@ -21,7 +21,7 @@ const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFER
         </div>
       </div>
       @if (items(); as list) {
-        @if (list.length === 0) { <p class="muted">{{ 'req.none' | t }}</p> }
+        @if (list.length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📄</span><span>{{ 'req.none' | t }}</span></div> }
         <div class="stack">
           @for (r of list; track r.id) {
             <a class="card row spread" [routerLink]="['/requests', r.id]" style="color:inherit;text-decoration:none">
@@ -45,7 +45,7 @@ const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFER
           }
         </div>
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
     </main>`,
 })

@@ -5,12 +5,12 @@ import { Api } from '../../core/api.service';
 import { Interest, OfferCard, Opportunity, PayoutPreview, ReferrerProfile } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
-import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shared';
+import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/shared';
 
 @Component({
   selector: 'app-opportunity-detail',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe],
+  imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe, SkeletonComponent],
   styles: [`
     .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-soft); color: var(--brand);
       display: grid; place-items: center; font-weight: 700; flex: none; }
@@ -61,7 +61,7 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
         }
 
         <h2>{{ 'opp.chooseReferrer' | t }}</h2>
-        @if (offers().length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+        @if (offers().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
         <div class="grid">
           @for (c of offers(); track c.offerId) {
             <article class="card stack">
@@ -79,7 +79,7 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
               <app-track [stats]="c.referrer.stats" />
               @for (rv of (c.referrer.recentReviews ?? []).slice(0, 2); track $index) {
                 <blockquote class="small user-text" style="margin:0;padding-inline-start:.6rem;border-inline-start:3px solid var(--line)">
-                  <span style="color:#f5a623">{{ '★'.repeat(rv.stars) }}</span> “{{ rv.comment }}”
+                  <span class="stars">{{ '★'.repeat(rv.stars) }}</span> “{{ rv.comment }}”
                 </blockquote>
               }
               @if (c.referrer.stats.avgResponseMinutes != null) {
@@ -101,7 +101,7 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
           <p class="notice">{{ 'opp.loginToRequest' | t }} <a routerLink="/login">{{ 'nav.login' | t }}</a></p>
         }
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
 
       <dialog #dlg>

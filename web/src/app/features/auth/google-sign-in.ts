@@ -70,8 +70,8 @@ export class GoogleSignIn {
   standalone: true,
   imports: [TranslatePipe],
   styles: [`
-    .or { display: flex; align-items: center; gap: .6rem; color: var(--muted, #667); font-size: .85rem; }
-    .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line, #dde); }
+    .or { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .85rem; }
+    .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
     .host { display: flex; justify-content: center; min-height: 44px; }
   `],
   template: `
