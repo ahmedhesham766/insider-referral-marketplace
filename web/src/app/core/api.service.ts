@@ -4,7 +4,7 @@ import {
   AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
   FileInfo, FilePurpose, HistoryEntry, Interest, Me, MyOffer, OfferCard, Opportunity, Page, PayoutPreview,
   PointsBalance, ReferrerProfile, RegisterRequest, GoogleAuthRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
-  Verification, ChatMessage, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
+  Verification, ChatMessage, ChatSummary, ReadReceipt, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
   Report, ReportReason, ReportStatus, ReportAction, ReportCase, Rating, AdminUser, AdminStats, Role, BlacklistEntry,
 } from './api.models';
 
@@ -112,6 +112,17 @@ export class Api {
 
   // ---- phase 5: chat + proofs
   chat(requestId: number, afterId?: number) { return this.http.get<ChatMessage[]>(`${B}/requests/${requestId}/chat`, { params: params({ afterId }) }); }
+  editChat(requestId: number, messageId: number, body: string) {
+    return this.http.patch<ChatMessage>(`${B}/requests/${requestId}/chat/${messageId}`, { body });
+  }
+  deleteChat(requestId: number, messageId: number) {
+    return this.http.delete<ChatMessage>(`${B}/requests/${requestId}/chat/${messageId}`);
+  }
+  markChatRead(requestId: number, lastMessageId?: number) {
+    return this.http.post<ReadReceipt>(`${B}/requests/${requestId}/chat/read`, { lastMessageId });
+  }
+  chats() { return this.http.get<ChatSummary[]>(`${B}/chats`); }
+  chatUnread() { return this.http.get<{ count: number }>(`${B}/chats/unread-count`); }
   sendChat(requestId: number, body?: string, attachmentFileId?: number) {
     return this.http.post<ChatMessage>(`${B}/requests/${requestId}/chat`, { body, attachmentFileId });
   }

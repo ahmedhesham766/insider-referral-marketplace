@@ -151,7 +151,7 @@ export const EN_5_7: Record<string, string> = {
   'reason.INTERVIEW_CONFIRMED_BY_ADMIN': 'Interview confirmed by the platform',
   'reason.CLOSED_BY_ADMIN': 'Closed by the platform',
 
-  'notif.NEW_CHAT_MESSAGE': 'New message on request #{requestId}',
+  'notif.NEW_CHAT_MESSAGE': 'New messages ({count}) on request #{requestId}',
   'notif.PAYMENT_REMINDER': 'Reminder: {amount} EGP is due for request #{requestId}',
   'notif.PAYMENT_MARKED_PAID': 'The candidate marked {amount} EGP as paid on request #{requestId}',
   'notif.PAYMENT_CONFIRMED': 'Payment confirmed on request #{requestId}',

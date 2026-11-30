@@ -404,6 +404,54 @@ paths:
       responses: { '200': { $ref: '#/components/responses/Settings' } }
 
   # ---------------------------------------------------------------- phase 5: chat + proofs
+  /api/v1/requests/{id}/chat/{messageId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      - { name: messageId, in: path, required: true, schema: { type: integer, format: int64 } }
+    patch:
+      tags: [chat]
+      operationId: editChatMessage
+      description: Your own message, within 15 minutes, while the chat is open. Re-masked; the first version is kept for admins.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, maxLength: 4000 } } } } } }
+      responses:
+        '200': { description: Updated message (also pushed to both parties on /user/queue/chat) }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [chat]
+      operationId: deleteChatMessage
+      description: Your own message, while the chat is open. Parties then see deleted=true without content; admins still see it.
+      responses:
+        '200': { description: The message, now deleted }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/requests/{id}/chat/read:
+    post:
+      tags: [chat]
+      operationId: markChatRead
+      description: >
+        Read up to lastMessageId (or to the end). Clears the conversation's notification and tells the other party
+        on /user/queue/chat-read, so their messages show seen=true.
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { lastMessageId: { type: integer, format: int64 } } } } } }
+      responses:
+        '200': { description: 'Receipt: { requestId, lastReadId }' }
+  /api/v1/chats:
+    get:
+      tags: [chat]
+      operationId: chatInbox
+      description: >
+        Conversations on the side the caller acts as (candidate or referrer), newest activity first: every request
+        whose chat has opened, with the request, its last message, the unread count and whether it is writable.
+        Live extras over STOMP: SEND /app/chat/{id}/typing while writing; the other party receives /user/queue/chat-typing.
+      responses:
+        '200': { description: 'List of { request, lastMessage, unread, writable }' }
+  /api/v1/chats/unread-count:
+    get:
+      tags: [chat]
+      operationId: chatUnreadCount
+      responses:
+        '200': { description: '{ count } unread chat messages', content: { application/json: { schema: { type: object, properties: { count: { type: integer } } } } } }
   /api/v1/requests/{id}/chat:
     get:
       tags: [chat]

@@ -25,7 +25,7 @@ public final class NotificationTexts {
             Map.entry(NotificationType.REQUEST_EXPIRING_SOON, new Text("A request is about to expire", "طلب هينتهي قريب",
                     "Request #{requestId} expires in 24 hours. Please respond.", "طلب رقم {requestId} هينتهي خلال 24 ساعة. رد عليه من فضلك.")),
             Map.entry(NotificationType.NEW_CHAT_MESSAGE, new Text("New message", "رسالة جديدة",
-                    "You have a new message on request #{requestId}.", "عندك رسالة جديدة على طلب رقم {requestId}.")),
+                    "New messages ({count}) on request #{requestId}.", "{count} رسالة جديدة على طلب رقم {requestId}.")),
             Map.entry(NotificationType.PAYMENT_DUE, new Text("Payment due", "مطلوب الدفع",
                     "Congrats on the interview! {amount} EGP is due for request #{requestId}.", "مبروك على الانترفيو! مطلوب {amount} ج.م للطلب رقم {requestId}.")),
             Map.entry(NotificationType.PAYMENT_REMINDER, new Text("Payment reminder", "تذكير بالدفع",

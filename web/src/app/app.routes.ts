@@ -15,6 +15,7 @@ export const routes: Routes = [
   // deep links used by emails / push notifications land on the same page
   { path: 'requests/:id/chat', redirectTo: 'requests/:id' },
   { path: 'requests/:id/payment', redirectTo: 'requests/:id' },
+  { path: 'chats', canActivate: [authGuard], loadComponent: () => import('./features/requests/chat-inbox.component').then(m => m.ChatInboxComponent) },
   { path: 'notifications', canActivate: [authGuard], loadComponent: () => import('./features/common/notifications.component').then(m => m.NotificationsComponent) },
 
   {

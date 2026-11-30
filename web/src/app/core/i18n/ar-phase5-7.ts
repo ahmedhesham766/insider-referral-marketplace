@@ -151,7 +151,7 @@ export const AR_5_7: Record<string, string> = {
   'reason.INTERVIEW_CONFIRMED_BY_ADMIN': 'المنصة أكدت الانترفيو',
   'reason.CLOSED_BY_ADMIN': 'المنصة قفلت الطلب',
 
-  'notif.NEW_CHAT_MESSAGE': 'رسالة جديدة على طلب رقم {requestId}',
+  'notif.NEW_CHAT_MESSAGE': '{count} رسالة جديدة على طلب رقم {requestId}',
   'notif.PAYMENT_REMINDER': 'تذكير: {amount} ج.م مستحقة على طلب رقم {requestId}',
   'notif.PAYMENT_MARKED_PAID': 'المرشح سجل إنه دفع {amount} ج.م على طلب رقم {requestId}',
   'notif.PAYMENT_CONFIRMED': 'الدفع اتأكد على طلب رقم {requestId}',

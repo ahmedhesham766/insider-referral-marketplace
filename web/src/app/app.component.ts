@@ -1,6 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { EMPTY, debounceTime, filter, interval, merge, startWith, switchMap } from 'rxjs';
+import { debounceTime, filter, interval, merge, startWith, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Api } from './core/api.service';
 import { AuthService } from './core/auth.service';
@@ -59,6 +59,9 @@ import { Realtime } from './core/realtime.service';
         <div class="row">
           @if (auth.loggedIn()) {
             @if (auth.role() !== 'ADMIN') {
+              <a routerLink="/chats" routerLinkActive="active">
+                {{ 'nav.chats' | t }}@if (chatUnread() > 0) {<span class="count">{{ chatUnread() }}</span>}
+              </a>
               <a routerLink="/notifications" routerLinkActive="active">
                 {{ 'nav.notifications' | t }}@if (unread() > 0) {<span class="count">{{ unread() }}</span>}
               </a>
@@ -88,6 +91,8 @@ export class AppComponent {
   private realtime = inject(Realtime);
   private destroyRef = inject(DestroyRef);
   unread = signal(0);
+  /** Unread chat messages on the side the user acts as. */
+  chatUnread = signal(0);
 
   /** The other role: switch to it, or offer to add it. */
   private otherRole = computed(() => (this.auth.role() === 'CANDIDATE' ? 'REFERRER' : 'CANDIDATE') as 'CANDIDATE' | 'REFERRER');
@@ -107,14 +112,17 @@ export class AppComponent {
   }
 
   constructor() {
-    // Unread badge. Live push over WebSocket comes with the chat phase; polling keeps it simple for now.
-    merge(interval(30_000), this.router.events.pipe(filter(e => e instanceof NavigationEnd))).pipe(
+    // Unread badges: re-counted on navigation, on anything live (chat notifications are grouped, so we
+    // can't just add one) and every 30 seconds.
+    const refresh$ = merge(interval(30_000), this.router.events.pipe(filter(e => e instanceof NavigationEnd)),
+      this.realtime.notifications$, this.realtime.chat$, this.realtime.readLocally$, this.realtime.reconnected$).pipe(
       startWith(0),
       debounceTime(300),
-      switchMap(() => (this.auth.loggedIn() && this.auth.user()?.role !== 'ADMIN' ? this.api.unreadCount() : EMPTY)),
+      filter(() => this.auth.loggedIn() && this.auth.user()?.role !== 'ADMIN'),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe({ next: r => this.unread.set(r.count), error: () => {} });
-    effect(() => { if (!this.auth.loggedIn()) this.unread.set(0); });
-    this.realtime.notifications$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.unread.update(n => n + 1));
+    );
+    refresh$.pipe(switchMap(() => this.api.unreadCount())).subscribe({ next: r => this.unread.set(r.count), error: () => {} });
+    refresh$.pipe(switchMap(() => this.api.chatUnread())).subscribe({ next: r => this.chatUnread.set(r.count), error: () => {} });
+    effect(() => { if (!this.auth.loggedIn()) { this.unread.set(0); this.chatUnread.set(0); } });
   }
 }

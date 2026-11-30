@@ -118,6 +118,8 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 
 - **Chat** (`/requests/{id}/chat`): opens when the referrer opens the request (UNDER_REVIEW), so they can ask
   questions or say "apply on the company site first" before deciding; writable until the request ends, readable forever.
+  Inbox at `/chats` with unread counts, "seen" marks, "typing…", one grouped notification per conversation,
+  and editing (15 minutes) or deleting your own messages; admins still see edited and deleted text.
   Phones (incl. Arabic digits), emails and WhatsApp/Telegram/LinkedIn links are replaced by `[hidden]`
   *before* storage. Messages carry the sender's role, never a user id. Delivered live on `/user/queue/chat`.
 - **Proofs**: referral proof (optionally attached to "Sent to HR"), interview proof, payment and commission

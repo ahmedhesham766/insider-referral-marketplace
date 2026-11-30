@@ -109,7 +109,16 @@ export interface AppNotification { id: number; type: string; payloadJson: string
 
 export interface ChatMessage {
   id: number; requestId: number; senderRole: ActorType; mine: boolean; body?: string; attachmentFileId?: number; createdAt: string;
+  editedAt?: string; deleted?: boolean;
+  /** Your own message has been read by the other party. */
+  seen?: boolean;
+  /** Admins only: the text as first sent, when it was later edited or deleted. */
+  originalBody?: string;
 }
+/** One row of the chat inbox. */
+export interface ChatSummary { request: RequestView; lastMessage?: ChatMessage; unread: number; writable: boolean; }
+export interface ReadReceipt { requestId: number; lastReadId: number; }
+export interface TypingSignal { requestId: number; role: ActorType; }
 export type ProofType = 'REFERRAL' | 'INTERVIEW' | 'PAYMENT' | 'COMMISSION';
 export interface Proof { id: number; type: ProofType; uploadedByRole: ActorType; mine: boolean; fileId: number; createdAt: string; }
 
