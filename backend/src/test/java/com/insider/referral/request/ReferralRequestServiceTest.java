@@ -62,6 +62,7 @@ class ReferralRequestServiceTest {
     ProofService proofService = mock(ProofService.class);
     ReferralRequestService.CommissionGate commissionGate = mock(ReferralRequestService.CommissionGate.class);
     org.springframework.context.ApplicationEventPublisher events = mock(org.springframework.context.ApplicationEventPublisher.class);
+    com.insider.referral.profile.CandidateCvRepository cvs = mock(com.insider.referral.profile.CandidateCvRepository.class);
 
     ReferralRequestService service;
     ReferrerOffer offer;
@@ -71,7 +72,7 @@ class ReferralRequestServiceTest {
     @BeforeEach
     void setUp() {
         service = new ReferralRequestService(requests, history, offers, opportunities, candidates, referrers, points,
-                files, notifications, settings, guards, new RateLimiter.InMemory(clock), clock, proofService, commissionGate, events);
+                files, notifications, settings, guards, new RateLimiter.InMemory(clock), clock, proofService, commissionGate, events, cvs);
 
         User candidate = new User();
         candidate.setId(CANDIDATE);
@@ -103,8 +104,13 @@ class ReferralRequestServiceTest {
 
         CandidateProfile cp = new CandidateProfile();
         cp.setUserId(CANDIDATE);
-        cp.setDefaultCvFileId(CV);
         when(candidates.findById(CANDIDATE)).thenReturn(Optional.of(cp));
+        com.insider.referral.profile.CandidateCv cv = new com.insider.referral.profile.CandidateCv();
+        cv.setId(CV);
+        cv.setUserId(CANDIDATE);
+        cv.setLabel("Backend");
+        cv.setUrl("https://drive.google.com/file/d/abc/view");
+        when(cvs.findByUserIdOrderByIdAsc(CANDIDATE)).thenReturn(List.of(cv));
 
         when(requests.findByCandidateIdAndOpportunityId(CANDIDATE, OPP)).thenReturn(previous);
         when(requests.saveAndFlush(any())).thenAnswer(inv -> {
@@ -147,7 +153,8 @@ class ReferralRequestServiceTest {
         ReferralRequest r = service.create(CANDIDATE, createBody());
 
         assertThat(r.getStatus()).isEqualTo(RequestStatus.REQUESTED);
-        assertThat(r.getCvFileId()).isEqualTo(CV);
+        assertThat(r.getCvUrl()).isEqualTo("https://drive.google.com/file/d/abc/view");
+        assertThat(r.getCvLabel()).isEqualTo("Backend");
         assertThat(r.getLinkedinUrl()).isEqualTo("linkedin.com/in/candidate");
         assertThat(r.getPrice()).isEqualByComparingTo("200");
         assertThat(r.getPointsCharged()).isEqualTo(1);

@@ -281,8 +281,7 @@ class Phases5to7IntegrationTest {
 
     private User candidate() throws Exception {
         User u = register("CANDIDATE");
-        long cv = upload(u.token, "CV", "pdf");
-        put(u.token, "/api/v1/candidate/profile", Map.of("defaultCvFileId", cv)).andExpect(status().isOk());
+        post(u.token, "/api/v1/candidate/cvs", Map.of("label", "Backend", "url", "https://drive.google.com/file/d/test-cv/view")).andExpect(status().isCreated());
         return u;
     }
 

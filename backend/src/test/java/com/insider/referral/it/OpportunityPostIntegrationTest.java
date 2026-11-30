@@ -140,10 +140,7 @@ class OpportunityPostIntegrationTest {
     private String candidate(String email) throws Exception {
         String t = token(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", "CANDIDATE",
                 "fullName", "Cand " + email, "linkedinUrl", "linkedin.com/in/" + email.replace("@", "-").replace(".", "-"))));
-        MockMultipartFile file = new MockMultipartFile("file", "cv.pdf", "application/pdf", "%PDF-1.4 test".getBytes(StandardCharsets.US_ASCII));
-        long cv = body(mvc.perform(multipart("/api/v1/files").file(file).param("purpose", "CV")
-                .header("Authorization", "Bearer " + t)).andExpect(status().isCreated())).get("id").asLong();
-        put(t, "/api/v1/candidate/profile", Map.of("defaultCvFileId", cv)).andExpect(status().isOk());
+        post(t, "/api/v1/candidate/cvs", Map.of("label", "Backend", "url", "https://drive.google.com/file/d/test-cv/view")).andExpect(status().isCreated());
         return t;
     }
 

@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
-  AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
+  Cv, AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
   FileInfo, FilePurpose, HistoryEntry, Interest, Me, MyOffer, OfferCard, Opportunity, Page, PayoutPreview,
   PointsBalance, ReferrerProfile, RegisterRequest, GoogleAuthRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
   Verification, ChatMessage, ChatSummary, ReadReceipt, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
@@ -38,7 +38,11 @@ export class Api {
 
   // profiles
   candidateProfile() { return this.http.get<CandidateProfile>(`${B}/candidate/profile`); }
-  updateCandidateProfile(body: { fullName?: string; defaultCvFileId?: number }) {
+  cvs() { return this.http.get<Cv[]>(`${B}/candidate/cvs`); }
+  addCv(body: { label: string; url: string }) { return this.http.post<Cv>(`${B}/candidate/cvs`, body); }
+  updateCv(id: number, body: { label: string; url: string }) { return this.http.put<Cv>(`${B}/candidate/cvs/${id}`, body); }
+  deleteCv(id: number) { return this.http.delete<void>(`${B}/candidate/cvs/${id}`); }
+  updateCandidateProfile(body: { fullName?: string }) {
     return this.http.put<CandidateProfile>(`${B}/candidate/profile`, body);
   }
   interests() { return this.http.get<Interest[]>(`${B}/candidate/interests`); }

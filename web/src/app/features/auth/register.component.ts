@@ -96,7 +96,11 @@ export class RegisterComponent {
     const role = v.role === 'BOTH' ? 'CANDIDATE' : v.role;
     const bothRoles = v.role === 'BOTH';
     const done = {
-      next: (t: { user: Me }) => { this.g.pending.set(null); this.router.navigateByUrl(this.auth.homeFor(t.user)); },
+      // job seekers start by adding a CV link; referrers go to their home
+      next: (t: { user: Me }) => {
+        this.g.pending.set(null);
+        this.router.navigateByUrl(this.auth.holds('CANDIDATE', t.user) ? '/candidate/profile?welcome=1' : this.auth.homeFor(t.user));
+      },
       error: (e: unknown) => { this.error.set(this.i18n.error(e)); this.busy.set(false); },
     };
     if (pending) {

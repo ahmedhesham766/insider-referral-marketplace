@@ -5,12 +5,13 @@ import { Api } from '../../core/api.service';
 import { Interest, OfferCard, Opportunity, PayoutPreview, ReferrerProfile } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
+import { CvLinksComponent } from '../candidate/cv-links.component';
 import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/shared';
 
 @Component({
   selector: 'app-opportunity-detail',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe, SkeletonComponent],
+  imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe, SkeletonComponent, CvLinksComponent],
   styles: [`
     .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-soft); color: var(--brand);
       display: grid; place-items: center; font-weight: 700; flex: none; }
@@ -114,12 +115,13 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from
             <textarea name="msg" [(ngModel)]="message" maxlength="2000" rows="3" [placeholder]="'opp.messagePlaceholder' | t"></textarea>
             <span class="muted small">{{ 'opp.messageHint' | t }}</span>
           </label>
-          <label>{{ 'opp.useOtherCv' | t }} <span class="muted small">({{ 'common.optional' | t }})</span>
-            <input type="file" accept="application/pdf" (change)="pickCv($event)">
-          </label>
+          <div class="stack" style="gap:.4rem">
+            <span style="font-weight:600;font-size:.88rem">{{ 'cv.which' | t }}</span>
+            @if (dialogOpen()) { <app-cv-links mode="pick" [(selectedId)]="cvId" /> }
+          </div>
           @if (requestError()) { <div class="notice bad">{{ requestError() }}</div> }
           <div class="row">
-            <button type="submit" [disabled]="sending()">{{ 'common.submit' | t }}</button>
+            <button type="submit" [disabled]="sending() || !cvId()">{{ 'common.submit' | t }}</button>
             <button type="button" class="secondary" (click)="dlg.close()">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
@@ -144,7 +146,9 @@ export class OpportunityDetailComponent implements OnInit {
   sending = signal(false);
   requestError = signal('');
   message = '';
-  cvFile: File | null = null;
+  /** The CV link chosen in the request box. */
+  cvId = signal<number | null>(null);
+  dialogOpen = signal(false);
   join: { price?: number; capacity?: number } = { capacity: 10 };
 
   /** Verified referrer from the same company who hasn't joined yet. */
@@ -215,34 +219,26 @@ export class OpportunityDetailComponent implements OnInit {
   openRequest(c: OfferCard) {
     this.selected.set(c);
     this.message = '';
-    this.cvFile = null;
     this.requestError.set('');
+    this.dialogOpen.set(true);
     this.dlg.nativeElement.showModal();
+    this.dlg.nativeElement.addEventListener('close', () => this.dialogOpen.set(false), { once: true });
   }
 
-  pickCv(ev: Event) { this.cvFile = (ev.target as HTMLInputElement).files?.[0] ?? null; }
 
   send() {
     const offer = this.selected();
-    if (!offer) return;
+    const cvId = this.cvId();
+    if (!offer || !cvId) return;
     this.sending.set(true);
     this.requestError.set('');
-    const create = (cvFileId?: number) => this.api.createRequest({ offerId: offer.offerId, cvFileId, message: this.message || undefined })
-      .subscribe({
-        next: r => {
-          this.dlg.nativeElement.close();
-          this.toast.ok(this.i18n.t('opp.requestSent'));
-          this.router.navigate(['/requests', r.id]);
-        },
-        error: e => { this.requestError.set(this.i18n.error(e)); this.sending.set(false); },
-      });
-    if (this.cvFile) {
-      this.api.upload('CV', this.cvFile).subscribe({
-        next: f => create(f.id),
-        error: e => { this.requestError.set(this.i18n.error(e)); this.sending.set(false); },
-      });
-    } else {
-      create();
-    }
+    this.api.createRequest({ offerId: offer.offerId, cvId, message: this.message || undefined }).subscribe({
+      next: r => {
+        this.dlg.nativeElement.close();
+        this.toast.ok(this.i18n.t('opp.requestSent'));
+        this.router.navigate(['/requests', r.id]);
+      },
+      error: e => { this.requestError.set(this.i18n.error(e)); this.sending.set(false); },
+    });
   }
 }

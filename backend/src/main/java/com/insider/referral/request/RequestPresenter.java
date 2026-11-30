@@ -39,7 +39,7 @@ public class RequestPresenter {
         CandidateSummary candidate = null;
         if (viewer.type() != ActorType.CANDIDATE) {
             String name = candidates.findById(r.getCandidateId()).map(CandidateProfile::getFullName).orElse(null);
-            candidate = new CandidateSummary(name, "https://www." + r.getLinkedinUrl(), r.getCvFileId());
+            candidate = new CandidateSummary(name, "https://www." + r.getLinkedinUrl(), r.getCvLabel(), r.getCvUrl());
         }
         return new RequestView(r.getId(), r.getStatus(), r.isDisputed(), opp, r.getOfferId(), r.getPrice(),
                 r.getPayoutMode(), r.getMessage(), r.getRejectionReason(), r.getExpiresAt(),

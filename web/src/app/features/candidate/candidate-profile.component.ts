@@ -1,17 +1,21 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../../core/api.service';
 import { CandidateProfile, Company, Interest, PointsBalance } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
+import { CvLinksComponent } from './cv-links.component';
 import { ROLE_CATEGORIES, SENIORITIES, Toast, SkeletonComponent } from '../../shared/shared';
 
 @Component({
   selector: 'app-candidate-profile',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, SkeletonComponent],
+  imports: [FormsModule, TranslatePipe, SkeletonComponent, CvLinksComponent],
   template: `
     <main class="container stack">
       <h1>{{ 'candidate.profileTitle' | t }}</h1>
+      @if (welcome() === '1') {
+        <div class="notice good">{{ 'cv.welcome' | t }}</div>
+      }
 
       @if (profile(); as p) {
         <div class="grid">
@@ -28,16 +32,15 @@ import { ROLE_CATEGORIES, SENIORITIES, Toast, SkeletonComponent } from '../../sh
             }
           </section>
 
-          <section class="card stack">
-            <h3>{{ 'candidate.cv' | t }}</h3>
-            @if (p.defaultCvFileId) {
-              <button class="link" (click)="openCv(p.defaultCvFileId)">{{ 'candidate.cvCurrent' | t }} ↗</button>
-            }
-            <label>{{ 'candidate.cvUpload' | t }}
-              <input type="file" accept="application/pdf" (change)="uploadCv($event)" [disabled]="uploading()">
-            </label>
-          </section>
         </div>
+
+        <section class="card stack" id="cvs">
+          <div>
+            <h2>{{ 'cv.title' | t }}</h2>
+            <p class="muted small" style="margin:0">{{ 'cv.intro' | t }}</p>
+          </div>
+          <app-cv-links />
+        </section>
 
         <section class="card stack">
           <h2>{{ 'candidate.interests' | t }}</h2>
@@ -78,7 +81,8 @@ export class CandidateProfileComponent implements OnInit {
   profile = signal<CandidateProfile | null>(null);
   points = signal<PointsBalance | null>(null);
   companies = signal<Company[]>([]);
-  uploading = signal(false);
+  /** ?welcome=1 right after sign-up: ask for a CV link first. */
+  welcome = input<string>();
   fullName = '';
   interests: Interest[] = [];
 
@@ -94,23 +98,6 @@ export class CandidateProfileComponent implements OnInit {
       next: p => { this.profile.set(p); this.toast.ok(this.i18n.t('common.saved')); },
       error: e => this.toast.err(this.i18n.error(e)),
     });
-  }
-
-  uploadCv(ev: Event) {
-    const file = (ev.target as HTMLInputElement).files?.[0];
-    if (!file) return;
-    this.uploading.set(true);
-    this.api.upload('CV', file).subscribe({
-      next: f => this.api.updateCandidateProfile({ defaultCvFileId: f.id }).subscribe({
-        next: p => { this.profile.set(p); this.uploading.set(false); this.toast.ok(this.i18n.t('candidate.cvUploaded')); },
-        error: e => { this.uploading.set(false); this.toast.err(this.i18n.error(e)); },
-      }),
-      error: e => { this.uploading.set(false); this.toast.err(this.i18n.error(e)); },
-    });
-  }
-
-  openCv(id: number) {
-    this.api.downloadUrl(id).subscribe({ next: d => window.open(d.url, '_blank', 'noopener'), error: e => this.toast.err(this.i18n.error(e)) });
   }
 
   addInterest() { this.interests.push({ roleCategory: null, companyId: null, seniority: null }); }

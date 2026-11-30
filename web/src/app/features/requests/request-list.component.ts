@@ -32,6 +32,9 @@ const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFER
                   {{ isReferrer ? r.candidate?.fullName : (r.referrer | refName) }} ·
                   {{ i18n.date(r.createdAt) }}
                 </span>
+                @if (isReferrer && r.candidate?.cvLabel) {
+                  <span><span class="badge" data-tone="muted">📄 {{ r.candidate?.cvLabel }}</span></span>
+                }
                 @if (isReferrer && r.message) {
                   <span class="small user-text" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">“{{ r.message }}”</span>
                 }

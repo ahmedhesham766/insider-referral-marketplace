@@ -71,7 +71,10 @@ const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETE
               } @else if (r.candidate) {
                 <h3>{{ 'req.candidate' | t }}: {{ r.candidate.fullName }}</h3>
                 <div class="row">
-                  <button class="secondary" (click)="openFile(r.candidate.cvFileId)">{{ 'req.openCv' | t }} ↗</button>
+                  @if (r.candidate.cvUrl) {
+                    <a class="btn" [href]="r.candidate.cvUrl" target="_blank" rel="noopener noreferrer" [title]="r.candidate.cvUrl">
+                      📄 {{ 'req.openCvNamed' | t: { name: r.candidate.cvLabel ?? '' } }} ↗</a>
+                  }
                   <a class="btn secondary" [href]="r.candidate.linkedinUrl" target="_blank" rel="noopener">{{ 'req.linkedin' | t }} ↗</a>
                 </div>
               }

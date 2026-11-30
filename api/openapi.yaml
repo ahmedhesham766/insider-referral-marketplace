@@ -120,6 +120,32 @@ paths:
       operationId: updateCandidateProfile
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateCandidateProfile' } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CandidateProfile' } } } } }
+  /api/v1/candidate/cvs:
+    get:
+      tags: [profile]
+      operationId: listCvs
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Cv' } } } } } }
+    post:
+      tags: [profile]
+      operationId: addCv
+      description: Up to 5 links. The link must be a full https:// URL (e.g. a Google Drive share link).
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SaveCv' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Cv' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/candidate/cvs/{cvId}:
+    parameters: [{ name: cvId, in: path, required: true, schema: { type: integer, format: int64 } }]
+    put:
+      tags: [profile]
+      operationId: updateCv
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SaveCv' } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Cv' } } } } }
+    delete:
+      tags: [profile]
+      operationId: deleteCv
+      description: Requests already sent keep the link they were sent with.
+      responses: { '204': { description: Deleted } }
   /api/v1/candidate/interests:
     get:
       tags: [profile]
@@ -737,6 +763,19 @@ components:
         role: { type: string, enum: [CANDIDATE, REFERRER] }
         fullName: { type: string }
         linkedinUrl: { type: string }
+    Cv:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        label: { type: string, example: Backend Engineer }
+        url: { type: string, example: 'https://drive.google.com/file/d/…/view' }
+        createdAt: { type: string, format: date-time }
+    SaveCv:
+      type: object
+      required: [label, url]
+      properties:
+        label: { type: string, maxLength: 80 }
+        url: { type: string, maxLength: 1024, description: Full https link }
     LoginRequest:
       type: object
       required: [email, password]
@@ -767,11 +806,11 @@ components:
       properties:
         userId: { type: integer, format: int64 }
         fullName: { type: string }
-        defaultCvFileId: { type: integer, format: int64 }
+        cvs: { type: array, items: { $ref: '#/components/schemas/Cv' }, description: Links to the job seeker's CVs }
         pointsBalance: { type: integer }
     UpdateCandidateProfile:
       type: object
-      properties: { fullName: { type: string }, defaultCvFileId: { type: integer, format: int64 } }
+      properties: { fullName: { type: string } }
     Interest:
       type: object
       properties:
@@ -975,7 +1014,7 @@ components:
       required: [offerId]
       properties:
         offerId: { type: integer, format: int64 }
-        cvFileId: { type: integer, format: int64, description: Defaults to the profile CV }
+        cvId: { type: integer, format: int64, description: 'Which saved CV link to send; may be omitted when there is exactly one' }
         linkedinUrl: { type: string, description: Defaults to the account LinkedIn }
         message: { type: string, maxLength: 2000 }
     RejectRequest:
@@ -1000,7 +1039,8 @@ components:
       properties:
         fullName: { type: string }
         linkedinUrl: { type: string }
-        cvFileId: { type: integer, format: int64 }
+        cvLabel: { type: string, description: Name of the CV link sent }
+        cvUrl: { type: string, description: The CV link as sent with the request }
     RequestView:
       type: object
       properties:

@@ -29,9 +29,18 @@ public class ProfileService {
     private final ReferrerPresenter presenter;
     private final SettingsService settings;
 
+    /** Enough for "Backend", "AI", "Data" and a couple more; keeps the request picker short. */
+    static final int MAX_CVS = 5;
+
+    private final CandidateCvRepository cvs;
+    private final java.time.Clock clock;
+
     public ProfileService(CandidateProfileRepository candidates, CandidateInterestRepository interests,
                           ReferrerProfileRepository referrers, CompanyRepository companies, FileService files,
-                          PointsService points, ReferrerPresenter presenter, SettingsService settings) {
+                          PointsService points, ReferrerPresenter presenter, SettingsService settings,
+                          CandidateCvRepository cvs, java.time.Clock clock) {
+        this.cvs = cvs;
+        this.clock = clock;
         this.candidates = candidates;
         this.interests = interests;
         this.referrers = referrers;
@@ -48,18 +57,61 @@ public class ProfileService {
     public CandidateProfileDto candidate(Long userId) {
         int balance = points.balance(userId).balance();
         CandidateProfile p = candidates.findById(userId).orElseThrow(() -> ApiException.notFound("Candidate profile"));
-        return new CandidateProfileDto(p.getUserId(), p.getFullName(), p.getDefaultCvFileId(), balance);
+        return new CandidateProfileDto(p.getUserId(), p.getFullName(), balance, cvs(userId));
     }
 
     @Transactional
     public CandidateProfileDto updateCandidate(Long userId, UpdateCandidateProfile body) {
         CandidateProfile p = candidates.findById(userId).orElseThrow(() -> ApiException.notFound("Candidate profile"));
         if (body.fullName() != null) p.setFullName(body.fullName().trim());
-        if (body.defaultCvFileId() != null) {
-            files.requireOwned(body.defaultCvFileId(), userId, StoredFile.Purpose.CV);
-            p.setDefaultCvFileId(body.defaultCvFileId());
-        }
         return candidate(userId);
+    }
+
+    // ---- CV links ----
+
+    public List<CvDto> cvs(Long userId) {
+        return cvs.findByUserIdOrderByIdAsc(userId).stream().map(ProfileService::toDto).toList();
+    }
+
+    @Transactional
+    public CvDto addCv(Long userId, SaveCv body) {
+        if (cvs.countByUserId(userId) >= MAX_CVS) {
+            throw ApiException.conflict("CV_LIMIT", "You can keep up to " + MAX_CVS + " CV links");
+        }
+        CandidateCv cv = new CandidateCv();
+        cv.setUserId(userId);
+        cv.setLabel(body.label().trim());
+        cv.setUrl(cvUrl(body.url()));
+        cv.setCreatedAt(java.time.Instant.now(clock));
+        return toDto(cvs.save(cv));
+    }
+
+    @Transactional
+    public CvDto updateCv(Long userId, Long cvId, SaveCv body) {
+        CandidateCv cv = cvs.findByIdAndUserId(cvId, userId).orElseThrow(() -> ApiException.notFound("CV"));
+        cv.setLabel(body.label().trim());
+        cv.setUrl(cvUrl(body.url()));
+        return toDto(cv);
+    }
+
+    /** Requests already sent keep the name and link they were sent with. */
+    @Transactional
+    public void deleteCv(Long userId, Long cvId) {
+        CandidateCv cv = cvs.findByIdAndUserId(cvId, userId).orElseThrow(() -> ApiException.notFound("CV"));
+        cvs.delete(cv);
+    }
+
+    /** A full https link (Google Drive, OneDrive, Dropbox, a personal site…). Anything else is refused. */
+    static String cvUrl(String raw) {
+        String url = raw == null ? "" : raw.trim();
+        if (!url.matches("(?i)^https://[a-z0-9.-]+\\.[a-z]{2,}(?::\\d+)?(?:[/?#]\\S*)?$")) {
+            throw ApiException.badRequest("INVALID_CV_URL", "Use a full https:// link, for example a Google Drive share link");
+        }
+        return url;
+    }
+
+    private static CvDto toDto(CandidateCv cv) {
+        return new CvDto(cv.getId(), cv.getLabel(), cv.getUrl(), cv.getCreatedAt());
     }
 
     public List<InterestDto> interests(Long userId) {

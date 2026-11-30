@@ -82,8 +82,7 @@ class DualRoleIntegrationTest {
         MockHttpServletResponse back = post(ref, "/api/v1/auth/switch-role", Map.of("role", "CANDIDATE"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.user.role").value("CANDIDATE")).andReturn().getResponse();
         String cand2 = json.readTree(back.getContentAsString()).get("accessToken").asText();
-        long cv = upload(cand2);
-        put(cand2, "/api/v1/candidate/profile", Map.of("defaultCvFileId", cv)).andExpect(status().isOk());
+        post(cand2, "/api/v1/candidate/cvs", Map.of("label", "Backend", "url", "https://drive.google.com/file/d/test-cv/view")).andExpect(status().isCreated());
         post(cand2, "/api/v1/requests", Map.of("offerId", offer))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("OWN_OFFER"));
 
@@ -136,13 +135,13 @@ class DualRoleIntegrationTest {
         long theirOffer = body(get(null, "/api/v1/opportunities/" + theirOpp + "/offers")).get(0).get("offerId").asLong();
 
         // as a job seeker: request a referral, still the same token
-        put(me, "/api/v1/candidate/profile", Map.of("defaultCvFileId", upload(me))).andExpect(status().isOk());
+        post(me, "/api/v1/candidate/cvs", Map.of("label", "Backend", "url", "https://drive.google.com/file/d/test-cv/view")).andExpect(status().isCreated());
         long mine = body(post(me, "/api/v1/requests", Map.of("offerId", theirOffer)).andExpect(status().isCreated())).get("id").asLong();
 
         // a candidate asks me for a referral; I open and accept it, same token
         String cand = token(post(null, "/api/v1/auth/register", Map.of("email", "seeker@dual.test", "password", "password123",
                 "role", "CANDIDATE", "fullName", "Seeker", "linkedinUrl", "linkedin.com/in/seeker-dual")));
-        put(cand, "/api/v1/candidate/profile", Map.of("defaultCvFileId", upload(cand))).andExpect(status().isOk());
+        post(cand, "/api/v1/candidate/cvs", Map.of("label", "Backend", "url", "https://drive.google.com/file/d/test-cv/view")).andExpect(status().isCreated());
         long incoming = body(post(cand, "/api/v1/requests", Map.of("offerId", myOffer))).get("id").asLong();
         post(me, "/api/v1/requests/" + incoming + "/open", Map.of()).andExpect(jsonPath("$.viewerSide").value("REFERRER"));
         post(me, "/api/v1/requests/" + incoming + "/accept", Map.of()).andExpect(jsonPath("$.status").value("ACCEPTED"));

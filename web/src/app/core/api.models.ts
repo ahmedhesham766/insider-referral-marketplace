@@ -34,7 +34,9 @@ export interface GoogleAuthRequest {
   idToken: string; role?: 'CANDIDATE' | 'REFERRER'; fullName?: string; linkedinUrl?: string; bothRoles?: boolean;
 }
 
-export interface CandidateProfile { userId: number; fullName: string; defaultCvFileId?: number; pointsBalance: number; }
+export interface CandidateProfile { userId: number; fullName: string; pointsBalance: number; cvs: Cv[]; }
+/** A link to one of the job seeker's CVs (e.g. a Google Drive share link) with a name like "Backend Engineer". */
+export interface Cv { id: number; label: string; url: string; createdAt: string; }
 export interface Interest { roleCategory?: string | null; companyId?: number | null; seniority?: string | null; location?: string | null; }
 export interface PointsBalance { balance: number; dailyAllowance: number; nextResetAt: string; }
 
@@ -93,13 +95,13 @@ export interface MyOffer {
   status: OfferStatus; createdAt: string;
 }
 
-export interface CreateRequest { offerId: number; cvFileId?: number; linkedinUrl?: string; message?: string; }
+export interface CreateRequest { offerId: number; cvId?: number; linkedinUrl?: string; message?: string; }
 export interface RequestView {
   id: number; status: RequestStatus; disputed: boolean;
   opportunity: { id: number; title: string; companyName: string; roleCategory: string; seniority?: string; location?: string; jobLink?: string };
   offerId: number; price: number; payoutMode?: PayoutMode; message?: string; rejectionReason?: RejectionReason;
   expiresAt?: string; interviewConfirmDeadline?: string; createdAt: string; updatedAt: string;
-  referrer: PublicReferrer; candidate?: { fullName: string; linkedinUrl: string; cvFileId: number };
+  referrer: PublicReferrer; candidate?: { fullName: string; linkedinUrl: string; cvLabel?: string; cvUrl?: string };
   /** Your side on this request: the job seeker who asked, or the referrer who received it. */
   viewerSide: ActorType;
 }
