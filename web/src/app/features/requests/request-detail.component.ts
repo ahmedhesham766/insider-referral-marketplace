@@ -228,10 +228,14 @@ export class RequestDetailComponent implements OnInit {
   api = inject(Api);
   i18n = inject(I18n);
   private toast = inject(Toast);
-  role = inject(AuthService).role();
-  isCandidate = this.role === 'CANDIDATE';
-  isReferrer = this.role === 'REFERRER';
-  isAdmin = this.role === 'ADMIN';
+  isAdmin = inject(AuthService).role() === 'ADMIN';
+  /** Your side on this request (a person with both roles can be either, depending on the request). */
+  get role(): 'CANDIDATE' | 'REFERRER' | 'ADMIN' | null {
+    const side = this.req()?.viewerSide;
+    return side === 'CANDIDATE' || side === 'REFERRER' || side === 'ADMIN' ? side : this.isAdmin ? 'ADMIN' : null;
+  }
+  get isCandidate() { return this.role === 'CANDIDATE'; }
+  get isReferrer() { return this.role === 'REFERRER'; }
 
   req = signal<RequestView | null>(null);
   history = signal<HistoryEntry[]>([]);
@@ -241,10 +245,10 @@ export class RequestDetailComponent implements OnInit {
   feedback = '';
   needsFeedback = computed(() => this.rejectReason() === 'CV_NEEDS_IMPROVEMENT' || this.rejectReason() === 'OTHER');
 
-  reportReasons: ReportReason[] = this.isCandidate
-    ? ['DID_NOT_REFER', 'FAKE_PROFILE', 'ABUSE', 'OTHER']
-    : ['DID_NOT_PAY', 'FAKE_PROFILE', 'ABUSE', 'OTHER'];
-  reportReason: ReportReason = this.reportReasons[0];
+  get reportReasons(): ReportReason[] {
+    return this.isCandidate ? ['DID_NOT_REFER', 'FAKE_PROFILE', 'ABUSE', 'OTHER'] : ['DID_NOT_PAY', 'FAKE_PROFILE', 'ABUSE', 'OTHER'];
+  }
+  reportReason: ReportReason = 'FAKE_PROFILE';
   reportText = '';
   disputeText = '';
   myRating = signal<Rating | null>(null);
@@ -274,7 +278,7 @@ export class RequestDetailComponent implements OnInit {
     const id = Number(this.id());
     this.api.request(id).subscribe(r => {
       // Opening a new request moves it to UNDER_REVIEW so the candidate sees it's being looked at.
-      if (this.isReferrer && r.status === 'REQUESTED') this.run(this.api.openRequest(id), false);
+      if (r.viewerSide === 'REFERRER' && r.status === 'REQUESTED') this.run(this.api.openRequest(id), false);
       else this.apply(r);
     });
     this.loadHistory();
@@ -287,6 +291,7 @@ export class RequestDetailComponent implements OnInit {
 
   private apply(r: RequestView) {
     this.req.set(r);
+    if (!this.reportReasons.includes(this.reportReason)) this.reportReason = this.reportReasons[0];
     if (this.canRate() && !this.myRating()) {
       this.api.myRating(r.id).subscribe({ next: x => this.myRating.set(x), error: (_: HttpErrorResponse) => {} });
     }

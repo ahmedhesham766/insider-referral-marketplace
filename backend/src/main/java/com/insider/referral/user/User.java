@@ -27,7 +27,8 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Status status = Status.ACTIVE;
 
-    private String locale = "ar";
+    /** The app is English only; kept for the existing column. */
+    private String locale = "en";
     private Instant createdAt;
     private Instant blockedAt;
     private String blockedReason;

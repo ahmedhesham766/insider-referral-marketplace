@@ -5,7 +5,7 @@ import { Observable, tap } from 'rxjs';
 import { Api } from '../../core/api.service';
 import { TokenResponse } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
-import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
+import { TranslatePipe } from '../../core/i18n/i18n.service';
 
 /* Google Identity Services (https://accounts.google.com/gsi/client), only the parts we use. */
 interface Gis {
@@ -88,7 +88,6 @@ export class GoogleButtonComponent implements AfterViewInit {
 
   private api = inject(Api);
   private zone = inject(NgZone);
-  private i18n = inject(I18n);
 
   ngAfterViewInit() {
     this.api.googleConfig().subscribe({
@@ -103,7 +102,7 @@ export class GoogleButtonComponent implements AfterViewInit {
           });
           g.accounts.id.renderButton(this.host.nativeElement, {
             theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 300,
-            locale: this.i18n.lang(),
+            locale: 'en',
           });
           this.ready.set(true);
         }).catch(() => {});

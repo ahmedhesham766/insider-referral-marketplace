@@ -25,34 +25,31 @@ import { Realtime } from './core/realtime.service';
     <header>
       <div class="bar">
         <a class="logo" routerLink="/">{{ 'app.name' | t }}</a>
-        @if (auth.role() === 'CANDIDATE' || auth.role() === 'REFERRER') {
-          <span class="badge" data-tone="muted">{{ 'mode.' + auth.role() | t }}</span>
-        }
         <nav>
-          @switch (auth.role()) {
-            @case ('CANDIDATE') {
-              <a routerLink="/opportunities" routerLinkActive="active">{{ 'nav.opportunities' | t }}</a>
+          @if (auth.role() === 'ADMIN') {
+            <a routerLink="/admin/stats" routerLinkActive="active">{{ 'nav.adminStats' | t }}</a>
+            <a routerLink="/admin/verifications" routerLinkActive="active">{{ 'nav.adminVerifications' | t }}</a>
+            <a routerLink="/admin/reports" routerLinkActive="active">{{ 'nav.adminReports' | t }}</a>
+            <a routerLink="/admin/payments" routerLinkActive="active">{{ 'nav.adminPayments' | t }}</a>
+            <a routerLink="/admin/users" routerLinkActive="active">{{ 'nav.adminUsers' | t }}</a>
+            <a routerLink="/admin/settings" routerLinkActive="active">{{ 'nav.adminSettings' | t }}</a>
+          } @else {
+            <!-- every role the account holds, side by side: nothing to switch -->
+            <a routerLink="/opportunities" routerLinkActive="active">{{ 'nav.opportunities' | t }}</a>
+            @if (auth.holds('CANDIDATE')) {
               <a routerLink="/candidate/requests" routerLinkActive="active">{{ 'nav.myRequests' | t }}</a>
-              <a routerLink="/candidate/profile" routerLinkActive="active">{{ 'nav.profile' | t }}</a>
             }
-            @case ('REFERRER') {
+            @if (auth.holds('REFERRER')) {
               <a routerLink="/referrer/requests" routerLinkActive="active">{{ 'nav.incoming' | t }}</a>
               <a routerLink="/referrer/offers" routerLinkActive="active">{{ 'nav.myOffers' | t }}</a>
               <a routerLink="/referrer/post" routerLinkActive="active">{{ 'nav.post' | t }}</a>
-              <a routerLink="/opportunities" routerLinkActive="active">{{ 'nav.opportunities' | t }}</a>
               <a routerLink="/referrer/commissions" routerLinkActive="active">{{ 'nav.commissions' | t }}</a>
-              <a routerLink="/referrer/profile" routerLinkActive="active">{{ 'nav.profile' | t }}</a>
             }
-            @case ('ADMIN') {
-              <a routerLink="/admin/stats" routerLinkActive="active">{{ 'nav.adminStats' | t }}</a>
-              <a routerLink="/admin/verifications" routerLinkActive="active">{{ 'nav.adminVerifications' | t }}</a>
-              <a routerLink="/admin/reports" routerLinkActive="active">{{ 'nav.adminReports' | t }}</a>
-              <a routerLink="/admin/payments" routerLinkActive="active">{{ 'nav.adminPayments' | t }}</a>
-              <a routerLink="/admin/users" routerLinkActive="active">{{ 'nav.adminUsers' | t }}</a>
-              <a routerLink="/admin/settings" routerLinkActive="active">{{ 'nav.adminSettings' | t }}</a>
+            @if (auth.holds('CANDIDATE')) {
+              <a routerLink="/candidate/profile" routerLinkActive="active">{{ (both() ? 'nav.cvProfile' : 'nav.profile') | t }}</a>
             }
-            @default {
-              <a routerLink="/opportunities" routerLinkActive="active">{{ 'nav.opportunities' | t }}</a>
+            @if (auth.holds('REFERRER')) {
+              <a routerLink="/referrer/profile" routerLinkActive="active">{{ (both() ? 'nav.referrerProfile' : 'nav.profile') | t }}</a>
             }
           }
         </nav>
@@ -66,16 +63,14 @@ import { Realtime } from './core/realtime.service';
                 {{ 'nav.notifications' | t }}@if (unread() > 0) {<span class="count">{{ unread() }}</span>}
               </a>
             }
-            @if (auth.role() === 'CANDIDATE' || auth.role() === 'REFERRER') {
-              <button class="secondary mode" (click)="switchMode()" [title]="'mode.' + auth.role() | t">
-                {{ modeLabel() | t }}</button>
+            @if (auth.loggedIn() && auth.role() !== 'ADMIN' && !both()) {
+              <a class="btn secondary" [routerLink]="['/add-role']" [queryParams]="{ to: missingRole() }">{{ addRoleLabel() | t }}</a>
             }
             <button class="secondary" (click)="auth.logout()">{{ 'nav.logout' | t }}</button>
           } @else {
             <a routerLink="/login">{{ 'nav.login' | t }}</a>
             <a class="btn" routerLink="/register">{{ 'nav.register' | t }}</a>
           }
-          <button class="secondary" (click)="i18n.toggle()">{{ 'lang.switch' | t }}</button>
         </div>
       </div>
     </header>
@@ -94,22 +89,11 @@ export class AppComponent {
   /** Unread chat messages on the side the user acts as. */
   chatUnread = signal(0);
 
-  /** The other role: switch to it, or offer to add it. */
-  private otherRole = computed(() => (this.auth.role() === 'CANDIDATE' ? 'REFERRER' : 'CANDIDATE') as 'CANDIDATE' | 'REFERRER');
-  modeLabel = computed(() => {
-    const other = this.otherRole();
-    const has = this.auth.holds(other);
-    return other === 'REFERRER' ? (has ? 'mode.toReferrer' : 'mode.becomeReferrer') : (has ? 'mode.toCandidate' : 'mode.becomeCandidate');
-  });
-
-  switchMode() {
-    const other = this.otherRole();
-    if (!this.auth.holds(other)) {
-      this.router.navigate(['/add-role'], { queryParams: { to: other } });
-      return;
-    }
-    this.auth.switchRole(other).subscribe({ next: () => this.router.navigateByUrl(this.auth.homeFor()), error: () => {} });
-  }
+  /** Holds both roles: everything for both shows at once. */
+  both = computed(() => this.auth.holds('CANDIDATE') && this.auth.holds('REFERRER'));
+  /** The role a single-role user can add. */
+  missingRole = computed(() => (this.auth.holds('CANDIDATE') ? 'REFERRER' : 'CANDIDATE'));
+  addRoleLabel = computed(() => (this.missingRole() === 'REFERRER' ? 'mode.becomeReferrer' : 'mode.becomeCandidate'));
 
   constructor() {
     // Unread badges: re-counted on navigation, on anything live (chat notifications are grouped, so we

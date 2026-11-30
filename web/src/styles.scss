@@ -1,5 +1,5 @@
-/* Insider Referral — base styles. Logical properties (margin-inline, inset-inline…) keep RTL and LTR correct. */
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;600;700&display=swap');
+/* Insider Referral — base styles. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
 
 :root {
   --bg: #f6f7f9;
@@ -30,7 +30,6 @@ body {
   line-height: 1.5;
   font-size: 15px;
 }
-html[dir='rtl'] body { font-family: Cairo, Tahoma, system-ui, sans-serif; }
 
 a { color: var(--brand); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -72,7 +71,7 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
 input[type='radio'], input[type='checkbox'] { width: auto; }
 textarea { min-height: 90px; resize: vertical; }
-/* Mixed Arabic/English user text: each paragraph takes the direction of its first strong character. */
+/* Text people type (any language they write in) takes the direction of its first strong character. */
 input:not([dir]), textarea, .user-text { unicode-bidi: plaintext; }
 
 button, .btn {

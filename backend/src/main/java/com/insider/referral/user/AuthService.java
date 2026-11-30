@@ -61,7 +61,7 @@ public class AuthService {
     @Transactional
     public TokenResponse register(RegisterRequest r) {
         User u = createUser(r.role(), r.email(), encoder.encode(r.password()), null, r.fullName(),
-                r.linkedinUrl(), r.locale());
+                r.linkedinUrl(), Boolean.TRUE.equals(r.bothRoles()));
         return issueTokens(u);
     }
 
@@ -84,7 +84,8 @@ public class AuthService {
         if (r.role() == null || isBlank(r.fullName()) || isBlank(r.linkedinUrl())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "GOOGLE_SIGNUP_REQUIRED", "Finish creating your account");
         }
-        return issueTokens(createUser(r.role(), g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(), r.locale()));
+        return issueTokens(createUser(r.role(), g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(),
+                Boolean.TRUE.equals(r.bothRoles())));
     }
 
     public GoogleConfigResponse googleConfig() {
@@ -92,7 +93,7 @@ public class AuthService {
     }
 
     private User createUser(Role role, String rawEmail, String passwordHash, String googleSub, String fullName,
-                            String rawLinkedin, String locale) {
+                            String rawLinkedin, boolean bothRoles) {
         if (role == Role.ADMIN) throw ApiException.forbidden("Admins cannot self-register");
         String email = Normalizers.email(rawEmail);
         String linkedin = Normalizers.linkedin(rawLinkedin);
@@ -111,11 +112,11 @@ public class AuthService {
         u.setPasswordHash(passwordHash);
         u.setGoogleSub(googleSub);
         u.setLinkedinUrl(linkedin);
-        u.setLocale(locale == null ? "ar" : locale);
         u.setCreatedAt(now);
         users.save(u);
 
         createProfile(u.getId(), role, fullName, now);
+        if (bothRoles) createProfile(u.getId(), role == Role.CANDIDATE ? Role.REFERRER : Role.CANDIDATE, fullName, now);
         return u;
     }
 
@@ -233,6 +234,6 @@ public class AuthService {
         t.setExpiresAt(now.plus(refreshTtl));
         t.setRole(role);
         refreshTokens.save(t);
-        return new TokenResponse(jwt.issueAccessToken(u.getId(), role), raw, jwt.accessTtlSeconds(), MeResponse.of(u, role, rolesOf(u)));
+        return new TokenResponse(jwt.issueAccessToken(u.getId(), role, rolesOf(u)), raw, jwt.accessTtlSeconds(), MeResponse.of(u, role, rolesOf(u)));
     }
 }

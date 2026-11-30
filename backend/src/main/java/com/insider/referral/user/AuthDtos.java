@@ -15,7 +15,8 @@ public final class AuthDtos {
             @NotNull Role role,
             @NotBlank @Size(max = 255) String fullName,
             @NotBlank String linkedinUrl,
-            @Pattern(regexp = "ar|en") String locale) {}
+            /** Also create the other role now: look for a job and refer, from one account. */
+            Boolean bothRoles) {}
 
     /** First call sends only idToken; a new user then sends it again with the sign-up fields. */
     public record GoogleAuthRequest(
@@ -23,7 +24,7 @@ public final class AuthDtos {
             Role role,
             @Size(max = 255) String fullName,
             String linkedinUrl,
-            @Pattern(regexp = "ar|en") String locale) {}
+            Boolean bothRoles) {}
 
     public record GoogleConfigResponse(String clientId) {}
 
@@ -38,10 +39,10 @@ public final class AuthDtos {
 
     /** {@code role} is the role this session acts as; {@code roles} every role the user holds. */
     public record MeResponse(Long id, Role role, java.util.List<Role> roles, String email,
-                             String linkedinUrl, String locale) {
+                             String linkedinUrl) {
         public static MeResponse of(User u, Role role, java.util.List<Role> roles) {
             return new MeResponse(u.getId(), role, roles, u.getEmail(),
-                    u.getLinkedinUrl(), u.getLocale());
+                    u.getLinkedinUrl());
         }
     }
 }

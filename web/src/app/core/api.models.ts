@@ -19,17 +19,19 @@ export interface ErrorBody { code: string; message: string; fields?: Record<stri
 
 export interface Me {
   /** role: the role this session acts as; roles: every role the account holds. */
-  id: number; role: Role; roles?: Role[]; email: string; linkedinUrl?: string; locale: string;
+  id: number; role: Role; roles?: Role[]; email: string; linkedinUrl?: string;
 }
 export interface TokenResponse { accessToken: string; refreshToken: string; expiresIn: number; user: Me; }
 export interface RegisterRequest {
   email: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string;
-  linkedinUrl: string; locale?: 'ar' | 'en';
+  linkedinUrl: string;
+  /** Also create the other role: look for a job and refer from one account. */
+  bothRoles?: boolean;
 }
 
 /** First call: idToken only. A new user sends it again with the sign-up fields. */
 export interface GoogleAuthRequest {
-  idToken: string; role?: 'CANDIDATE' | 'REFERRER'; fullName?: string; linkedinUrl?: string; locale?: 'ar' | 'en';
+  idToken: string; role?: 'CANDIDATE' | 'REFERRER'; fullName?: string; linkedinUrl?: string; bothRoles?: boolean;
 }
 
 export interface CandidateProfile { userId: number; fullName: string; defaultCvFileId?: number; pointsBalance: number; }
@@ -98,6 +100,8 @@ export interface RequestView {
   offerId: number; price: number; payoutMode?: PayoutMode; message?: string; rejectionReason?: RejectionReason;
   expiresAt?: string; interviewConfirmDeadline?: string; createdAt: string; updatedAt: string;
   referrer: PublicReferrer; candidate?: { fullName: string; linkedinUrl: string; cvFileId: number };
+  /** Your side on this request: the job seeker who asked, or the referrer who received it. */
+  viewerSide: ActorType;
 }
 export interface HistoryEntry {
   fromStatus?: RequestStatus; toStatus: RequestStatus; actorType: ActorType; reasonCode?: string; reasonText?: string; createdAt: string;
@@ -116,7 +120,7 @@ export interface ChatMessage {
   originalBody?: string;
 }
 /** One row of the chat inbox. */
-export interface ChatSummary { request: RequestView; lastMessage?: ChatMessage; unread: number; writable: boolean; }
+export interface ChatSummary { request: RequestView; lastMessage?: ChatMessage; unread: number; writable: boolean; side: ActorType; }
 export interface ReadReceipt { requestId: number; lastReadId: number; }
 export interface TypingSignal { requestId: number; role: ActorType; }
 export type ProofType = 'REFERRAL' | 'INTERVIEW' | 'PAYMENT' | 'COMMISSION';

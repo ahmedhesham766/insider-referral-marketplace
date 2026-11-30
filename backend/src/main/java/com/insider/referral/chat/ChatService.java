@@ -69,8 +69,8 @@ public class ChatService {
 
     public record MarkRead(Long lastMessageId) {}
 
-    /** One row of the inbox. */
-    public record ChatSummary(RequestView request, ChatMessageDto lastMessage, long unread, boolean writable) {}
+    /** One row of the inbox. {@code side}: whether you are the job seeker or the referrer in it. */
+    public record ChatSummary(RequestView request, ChatMessageDto lastMessage, long unread, boolean writable, ActorType side) {}
 
     /** Pushed to the other party when someone reads their messages. */
     public record ReadReceipt(Long requestId, Long lastReadId) {}
@@ -255,6 +255,14 @@ public class ChatService {
      * The caller's conversations on the side they act as (candidate or referrer), newest activity first:
      * every request whose chat has opened, with its last message and unread count.
      */
+    /** Conversations across all the caller's sides (job seeker and/or referrer), newest activity first. */
+    public List<ChatSummary> inbox(Long userId, List<Actor> sides) {
+        return sides.stream().flatMap(a -> inbox(a).stream())
+                .sorted(Comparator.comparing((ChatSummary s) -> s.lastMessage() != null ? s.lastMessage().createdAt() : s.request().createdAt())
+                        .reversed())
+                .toList();
+    }
+
     public List<ChatSummary> inbox(Actor actor) {
         List<ReferralRequest> list = switch (actor.type()) {
             case CANDIDATE -> requestRepo.findByCandidateIdOrderByCreatedAtDesc(actor.userId(), PageRequest.of(0, 200)).getContent();
@@ -276,7 +284,7 @@ public class ChatService {
                     ChatMessage m = last.get(r.getId());
                     ChatMessageDto dto = m == null ? null : toDto(m, r, actor.userId(), otherPartyRead(r, actor));
                     return new ChatSummary(presenter.present(r, actor), dto, unread.getOrDefault(r.getId(), 0L),
-                            WRITABLE.contains(r.getStatus()));
+                            WRITABLE.contains(r.getStatus()), actor.type());
                 })
                 .sorted(Comparator.comparing((ChatSummary s) -> s.lastMessage() != null ? s.lastMessage().createdAt() : s.request().createdAt())
                         .reversed())

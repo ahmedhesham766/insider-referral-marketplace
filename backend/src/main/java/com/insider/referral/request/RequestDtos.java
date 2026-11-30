@@ -30,7 +30,9 @@ public final class RequestDtos {
                               Long offerId, BigDecimal price, ReferrerProfile.PayoutMode payoutMode, String message,
                               RejectionReason rejectionReason, Instant expiresAt, Instant interviewConfirmDeadline,
                               Instant createdAt, Instant updatedAt,
-                              PublicReferrerView referrer, CandidateSummary candidate) {}
+                              PublicReferrerView referrer, CandidateSummary candidate,
+                              /** Which side the viewer is on for this request: CANDIDATE, REFERRER or ADMIN. */
+                              ActorType viewerSide) {}
 
     /** History entries never expose actor ids (would de-anonymize referrers). */
     public record HistoryEntry(RequestStatus fromStatus, RequestStatus toStatus, ActorType actorType,

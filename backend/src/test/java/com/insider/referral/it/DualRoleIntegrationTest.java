@@ -106,6 +106,82 @@ class DualRoleIntegrationTest {
 
     // ------------------------------------------------------------------ helpers
 
+    /** Signed up as both: refers and asks for referrals with one login, never switching. */
+    @Test
+    void bothRolesFromOneLoginWithoutSwitching() throws Exception {
+        when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
+        String admin = token(post(null, "/api/v1/auth/login", Map.of("email", "admin@dual.test", "password", "admin-pass-123")));
+
+        // "both" at sign-up: one token holds both roles
+        Map<String, Object> signup = new java.util.HashMap<>(Map.of("email", "both@dual.test", "password", "password123",
+                "role", "CANDIDATE", "fullName", "Both Ways", "linkedinUrl", "linkedin.com/in/both-ways"));
+        signup.put("bothRoles", true);
+        String me = token(post(null, "/api/v1/auth/register", signup));
+        get(me, "/api/v1/me").andExpect(jsonPath("$.roles.length()").value(2));
+        get(me, "/api/v1/candidate/profile").andExpect(status().isOk());
+        get(me, "/api/v1/referrer/profile").andExpect(status().isOk());
+
+        // as an employee: verify and post, with the same token
+        verify(admin, me, "both@dual.test", "Hooli");
+        long myOpp = body(post(me, "/api/v1/opportunities", Map.of("title", "Data Engineer", "roleCategory", "DATA",
+                "jobLink", "https://hooli.test/jobs/1", "capacity", 3))).get("id").asLong();
+        long myOffer = body(get(null, "/api/v1/opportunities/" + myOpp + "/offers")).get(0).get("offerId").asLong();
+
+        // someone else's opportunity elsewhere
+        String other = token(post(null, "/api/v1/auth/register", Map.of("email", "other@dual.test", "password", "password123",
+                "role", "REFERRER", "fullName", "Other Ref", "linkedinUrl", "linkedin.com/in/other-ref")));
+        verify(admin, other, "other@dual.test", "Pied Piper");
+        long theirOpp = body(post(other, "/api/v1/opportunities", Map.of("title", "Backend Engineer", "roleCategory", "BACKEND",
+                "jobLink", "https://piedpiper.test/jobs/1", "capacity", 3))).get("id").asLong();
+        long theirOffer = body(get(null, "/api/v1/opportunities/" + theirOpp + "/offers")).get(0).get("offerId").asLong();
+
+        // as a job seeker: request a referral, still the same token
+        put(me, "/api/v1/candidate/profile", Map.of("defaultCvFileId", upload(me))).andExpect(status().isOk());
+        long mine = body(post(me, "/api/v1/requests", Map.of("offerId", theirOffer)).andExpect(status().isCreated())).get("id").asLong();
+
+        // a candidate asks me for a referral; I open and accept it, same token
+        String cand = token(post(null, "/api/v1/auth/register", Map.of("email", "seeker@dual.test", "password", "password123",
+                "role", "CANDIDATE", "fullName", "Seeker", "linkedinUrl", "linkedin.com/in/seeker-dual")));
+        put(cand, "/api/v1/candidate/profile", Map.of("defaultCvFileId", upload(cand))).andExpect(status().isOk());
+        long incoming = body(post(cand, "/api/v1/requests", Map.of("offerId", myOffer))).get("id").asLong();
+        post(me, "/api/v1/requests/" + incoming + "/open", Map.of()).andExpect(jsonPath("$.viewerSide").value("REFERRER"));
+        post(me, "/api/v1/requests/" + incoming + "/accept", Map.of()).andExpect(jsonPath("$.status").value("ACCEPTED"));
+        post(me, "/api/v1/requests/" + incoming + "/chat", Map.of("body", "Welcome!")).andExpect(jsonPath("$.senderRole").value("REFERRER"));
+
+        // each request knows which side I'm on; each list shows one side
+        get(me, "/api/v1/requests/" + mine).andExpect(jsonPath("$.viewerSide").value("CANDIDATE"));
+        get(me, "/api/v1/requests/" + incoming).andExpect(jsonPath("$.viewerSide").value("REFERRER"));
+        assertThat(body(get(me, "/api/v1/requests?as=CANDIDATE")).get(0).get("id").asLong()).isEqualTo(mine);
+        assertThat(body(get(me, "/api/v1/requests?as=REFERRER")).get(0).get("id").asLong()).isEqualTo(incoming);
+
+        // the other referrer opens my request and writes; my inbox has both conversations, each with its side
+        post(other, "/api/v1/requests/" + mine + "/open", Map.of()).andExpect(status().isOk());
+        post(other, "/api/v1/requests/" + mine + "/chat", Map.of("body", "Apply on the site first")).andExpect(status().isCreated());
+        JsonNode inbox = body(get(me, "/api/v1/chats"));
+        assertThat(inbox).hasSize(2);
+        java.util.Set<String> sides = new java.util.HashSet<>();
+        inbox.forEach(c -> sides.add(c.get("side").asText()));
+        assertThat(sides).containsExactlyInAnyOrder("CANDIDATE", "REFERRER");
+        get(me, "/api/v1/chats/unread-count").andExpect(jsonPath("$.count").value(1));
+
+        // a single-role user still can't use the other side
+        get(cand, "/api/v1/requests?as=REFERRER").andExpect(status().isForbidden());
+        get(cand, "/api/v1/referrer/profile").andExpect(status().isForbidden());
+        // and nobody can request a referral from themselves
+        post(me, "/api/v1/requests", Map.of("offerId", myOffer)).andExpect(jsonPath("$.code").value("OWN_OFFER"));
+    }
+
+    private void verify(String admin, String token, String email, String company) throws Exception {
+        post(token, "/api/v1/referrer/verification", Map.of("companyName", company, "roleTitle", "Engineer")).andExpect(status().isCreated());
+        for (JsonNode v : body(get(admin, "/api/v1/admin/verifications"))) {
+            if (v.get("email").asText().equals(email)) {
+                post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
+            }
+        }
+        put(token, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM"))
+                .andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
+    }
+
     private static String refreshCookie(MockHttpServletResponse res) {
         String h = res.getHeader("Set-Cookie");
         return h.substring("ir_refresh=".length(), h.indexOf(';'));

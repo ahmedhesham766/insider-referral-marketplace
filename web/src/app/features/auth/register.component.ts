@@ -24,6 +24,7 @@ import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
           <legend style="font-weight:600;margin-bottom:.3rem">{{ 'auth.iAm' | t }}</legend>
           <label class="inline"><input type="radio" formControlName="role" value="CANDIDATE"> {{ 'auth.roleCandidate' | t }}</label>
           <label class="inline"><input type="radio" formControlName="role" value="REFERRER"> {{ 'auth.roleReferrer' | t }}</label>
+          <label class="inline"><input type="radio" formControlName="role" value="BOTH"> {{ 'auth.roleBoth' | t }}</label>
           <span class="muted small">{{ 'auth.bothRolesHint' | t }}</span>
         </fieldset>
 
@@ -49,7 +50,7 @@ export class RegisterComponent {
   busy = signal(false);
   error = signal('');
   form = inject(FormBuilder).nonNullable.group({
-    role: [(inject(ActivatedRoute).snapshot.queryParamMap.get('role') === 'REFERRER' ? 'REFERRER' : 'CANDIDATE') as 'CANDIDATE' | 'REFERRER'],
+    role: [(inject(ActivatedRoute).snapshot.queryParamMap.get('role') === 'REFERRER' ? 'REFERRER' : 'CANDIDATE') as 'CANDIDATE' | 'REFERRER' | 'BOTH'],
     fullName: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8)]],
@@ -91,15 +92,18 @@ export class RegisterComponent {
     this.error.set('');
     const v = this.form.getRawValue();
     const pending = this.g.pending();
+    // "both": start as a job seeker and get the referrer role too
+    const role = v.role === 'BOTH' ? 'CANDIDATE' : v.role;
+    const bothRoles = v.role === 'BOTH';
     const done = {
       next: (t: { user: Me }) => { this.g.pending.set(null); this.router.navigateByUrl(this.auth.homeFor(t.user)); },
       error: (e: unknown) => { this.error.set(this.i18n.error(e)); this.busy.set(false); },
     };
     if (pending) {
-      this.auth.google({ idToken: pending.idToken, role: v.role, fullName: v.fullName, linkedinUrl: v.linkedinUrl,
-        locale: this.i18n.lang() }).subscribe(done);
+      this.auth.google({ idToken: pending.idToken, role, bothRoles, fullName: v.fullName, linkedinUrl: v.linkedinUrl,
+      }).subscribe(done);
     } else {
-      this.auth.register({ ...v, locale: this.i18n.lang() }).subscribe(done);
+      this.auth.register({ ...v, role, bothRoles }).subscribe(done);
     }
   }
 }

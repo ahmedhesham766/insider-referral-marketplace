@@ -280,6 +280,7 @@ paths:
       operationId: listRequests
       description: Candidate → own requests. Referrer → incoming requests (filterable by status).
       parameters:
+        - { name: as, in: query, schema: { type: string, enum: [CANDIDATE, REFERRER] }, description: 'CANDIDATE: requests I made; REFERRER: requests I received. Default: the caller''s default role' }
         - { name: status, in: query, schema: { type: array, items: { $ref: '#/components/schemas/RequestStatus' } }, style: form, explode: true }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
@@ -727,7 +728,7 @@ components:
         role: { type: string, enum: [CANDIDATE, REFERRER] }
         fullName: { type: string }
         linkedinUrl: { type: string, example: 'https://www.linkedin.com/in/your-name' }
-        locale: { type: string, enum: [ar, en] }
+        bothRoles: { type: boolean, description: 'Also create the other role: look for a job and refer from one account' }
     GoogleAuthRequest:
       type: object
       required: [idToken]
@@ -736,7 +737,6 @@ components:
         role: { type: string, enum: [CANDIDATE, REFERRER] }
         fullName: { type: string }
         linkedinUrl: { type: string }
-        locale: { type: string, enum: [ar, en] }
     LoginRequest:
       type: object
       required: [email, password]
@@ -754,7 +754,6 @@ components:
         roles: { type: array, items: { $ref: '#/components/schemas/Role' }, description: Every role the account holds }
         email: { type: string }
         linkedinUrl: { type: string }
-        locale: { type: string }
     TokenResponse:
       type: object
       properties:

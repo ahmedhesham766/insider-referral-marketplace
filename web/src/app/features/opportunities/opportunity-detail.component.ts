@@ -37,7 +37,7 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
                 {{ (o.deadlinePassed ? 'opp.deadlinePassed' : 'opp.applyBy') | t: { d: i18n.date(o.applicationDeadline, false) } }}</span>
             }
           </div>
-          @if (auth.role() === 'CANDIDATE') {
+          @if (auth.holds('CANDIDATE')) {
             <div>
               <button class="secondary small" (click)="toggleFollow(o.companyId)" [disabled]="followBusy()">
                 {{ (following() ? 'opp.unfollowCompany' : 'opp.followCompany') | t: { company: o.companyName } }}</button>
@@ -91,7 +91,7 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
                   {{ c.status === 'FULL' ? ('opp.full' | t) : ('opp.remaining' | t: { n: c.remainingCapacity }) }}
                 </span>
               </div>
-              @if (auth.role() === 'CANDIDATE') {
+              @if (auth.holds('CANDIDATE')) {
                 <button (click)="openRequest(c)" [disabled]="c.status !== 'OPEN' || o.deadlinePassed">{{ 'opp.request' | t }}</button>
               }
             </article>
@@ -128,8 +128,6 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
 })
 export class OpportunityDetailComponent implements OnInit {
   id = input.required<string>();
-  /** ?join=1: link sent to colleagues; opens the page in referrer mode so they can add their offer. */
-  joinParam = input<string | undefined>(undefined, { alias: 'join' });
   @ViewChild('dlg') dlg!: ElementRef<HTMLDialogElement>;
 
   private api = inject(Api);
@@ -161,25 +159,21 @@ export class OpportunityDetailComponent implements OnInit {
   private interestList: Interest[] = [];
 
   ngOnInit() {
-    if (this.joinParam() === '1' && this.auth.role() === 'CANDIDATE' && this.auth.holds('REFERRER')) {
-      this.auth.switchRole('REFERRER').subscribe({ next: () => this.init(), error: () => this.init() });
-    } else {
-      this.init();
-    }
+    this.init();
   }
 
   private init() {
     const id = Number(this.id());
     this.api.opportunity(id).subscribe(o => this.opp.set(o));
     this.loadOffers();
-    if (this.auth.role() === 'REFERRER') {
+    if (this.auth.holds('REFERRER')) {
       this.api.referrerProfile().subscribe(p => this.myProfile.set(p));
       this.api.myOffers().subscribe(list => {
         if (list.some(m => m.opportunity.id === id && m.status !== 'DELETED')) this.myProfile.set(null);
       });
       this.loadPreview();
     }
-    if (this.auth.role() === 'CANDIDATE') {
+    if (this.auth.holds('CANDIDATE')) {
       this.api.opportunity(id).subscribe(o => this.api.interests().subscribe(list => {
         this.interestList = list;
         this.following.set(list.some(i => i.companyId === o.companyId && !i.roleCategory && !i.seniority));

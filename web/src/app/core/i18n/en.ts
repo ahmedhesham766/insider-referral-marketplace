@@ -2,7 +2,6 @@ export const EN: Record<string, string> = {
   'app.name': 'Insider Referral',
   'app.slogan': "Get reviewed by an insider. Get referred if you're a match.",
   'app.sloganSub': "You're not buying a referral — you're buying an insider's honest opinion.",
-  'lang.switch': 'عربي',
 
   'nav.opportunities': 'Opportunities',
   'nav.myRequests': 'My requests',
@@ -298,7 +297,7 @@ export const EN: Record<string, string> = {
   'mode.addTitle.CANDIDATE': "Look for a job too",
   'mode.addText.CANDIDATE': "Your referrer account stays as it is, and you can switch between the two anytime. Upload your CV to start requesting referrals. You can't request a referral from yourself.",
   'mode.add': "Add this role",
-  'auth.bothRolesHint': "You can add the other role later from the same account.",
+  'auth.bothRolesHint': "You can add the other role later from the same account; no second account needed.",
   'err.OWN_OFFER': "You can't request a referral from yourself.",
   'post.internal': "Internal role (not posted publicly)",
   'post.internalHint': "For a public role, add the link to the job post so candidates can apply. Internal roles don't need one.",
@@ -342,4 +341,7 @@ export const EN: Record<string, string> = {
   'err.EDIT_WINDOW_PASSED': "Messages can be edited for 15 minutes after sending.",
   'err.NOT_YOUR_MESSAGE': "You can only change your own messages.",
   'err.MESSAGE_DELETED': "This message was deleted.",
+  'auth.roleBoth': "Both: I want to look for a job and refer people",
+  'nav.cvProfile': "My CV",
+  'nav.referrerProfile': "Referrer profile",
 };

@@ -82,8 +82,9 @@ export class Api {
   clearOffer(offerId: number) { return this.http.post<{ offerId: number; closedRequests: number }>(`${B}/offers/${offerId}/clear`, {}); }
 
   // requests
-  requests(status?: RequestStatus[], page = 0, size = 50) {
-    return this.http.get<RequestView[]>(`${B}/requests`, { params: params({ status, page, size }) });
+  /** as=CANDIDATE: requests I made; as=REFERRER: requests I received. */
+  requests(as: 'CANDIDATE' | 'REFERRER', status?: RequestStatus[], page = 0, size = 50) {
+    return this.http.get<RequestView[]>(`${B}/requests`, { params: params({ as, status, page, size }) });
   }
   createRequest(body: CreateRequest) { return this.http.post<RequestView>(`${B}/requests`, body); }
   request(id: number) { return this.http.get<RequestView>(`${B}/requests/${id}`); }

@@ -33,8 +33,9 @@ import { ReferrerNamePipe, StatusBadgeComponent } from '../../shared/shared';
               <div class="body">
                 <strong>{{ c.request.opportunity.title }}</strong>
                 <span class="muted small">
+                  @if (both) { <span class="badge" data-tone="muted">{{ 'mode.' + c.side | t }}</span> }
                   {{ c.request.opportunity.companyName }} ·
-                  {{ isReferrer ? c.request.candidate?.fullName : (c.request.referrer | refName) }}
+                  {{ c.side === 'REFERRER' ? c.request.candidate?.fullName : (c.request.referrer | refName) }}
                 </span>
                 <span class="preview user-text">
                   @if (c.lastMessage; as m) {
@@ -65,7 +66,9 @@ export class ChatInboxComponent implements OnInit {
   private realtime = inject(Realtime);
   private destroyRef = inject(DestroyRef);
   i18n = inject(I18n);
-  isReferrer = inject(AuthService).role() === 'REFERRER';
+  private auth = inject(AuthService);
+  /** Holds both roles: label each conversation with its side. */
+  both = this.auth.holds('CANDIDATE') && this.auth.holds('REFERRER');
   items = signal<ChatSummary[] | null>(null);
 
   ngOnInit() {

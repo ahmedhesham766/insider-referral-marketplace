@@ -1,8 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { RequestStatus, RequestView, TERMINAL_STATUSES } from '../../core/api.models';
-import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { ReferrerNamePipe, StatusBadgeComponent } from '../../shared/shared';
 
@@ -53,7 +52,8 @@ const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFER
 export class RequestListComponent implements OnInit {
   private api = inject(Api);
   i18n = inject(I18n);
-  isReferrer = inject(AuthService).role() === 'REFERRER';
+  /** /candidate/requests or /referrer/requests: someone with both roles has both lists. */
+  isReferrer = inject(ActivatedRoute).snapshot.data['side'] === 'REFERRER';
   activeOnly = signal(true);
   items = signal<RequestView[] | null>(null);
 
@@ -64,7 +64,7 @@ export class RequestListComponent implements OnInit {
   load() {
     this.items.set(null);
     // Referrers filter server-side; candidates get all their requests and filter here.
-    this.api.requests(this.isReferrer && this.activeOnly() ? ACTIVE : undefined).subscribe(list =>
+    this.api.requests(this.isReferrer ? 'REFERRER' : 'CANDIDATE', this.isReferrer && this.activeOnly() ? ACTIVE : undefined).subscribe(list =>
       this.items.set(this.activeOnly() ? list.filter(r => !TERMINAL_STATUSES.includes(r.status)) : list));
   }
 }

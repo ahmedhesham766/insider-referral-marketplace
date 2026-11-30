@@ -1,6 +1,5 @@
 # Insider Referral Marketplace (MVP)
 
-> **مش بتشتري ريفيرال… بتشتري رأي حد من جوه.**
 > *Get reviewed by an insider. Get referred if you're a match.*
 
 Two-sided platform (Egypt): verified employees (referrers) review candidates' CVs and refer the
@@ -9,7 +8,7 @@ good matches to HR; the candidate pays after landing an interview; the platform 
 ```
 /api       OpenAPI contract (the API both clients follow)
 /backend   Java 21, Spring Boot 3.3, PostgreSQL, Flyway, JWT, STOMP WebSocket, S3/MinIO
-/web       Angular 19 app (candidates, referrers, admin panel), Arabic RTL + English
+/web       Angular 19 app (candidates, referrers, admin panel), English
 /mobile    Flutter app (Android + iOS) — not started; tool/sync_i18n.js shares the web translations
 ```
 
@@ -44,6 +43,8 @@ docker compose up --build
 - Mailpit (dev inbox for notification emails): http://localhost:8025
 - Seeded admin: `admin@local.test` / `admin12345` (set via `ADMIN_EMAIL` / `ADMIN_PASSWORD`)
 - Accounts have no phone number: sign up with email + password or with Google.
+- One account can be a job seeker and a referrer at the same time (pick "both" at sign-up, or add the other role
+  later). The login holds every role; each request knows which side you are on, so nothing needs switching.
 
 Backend only (needs PostgreSQL on :5432 and MinIO on :9000, e.g. `docker compose up db minio minio-init`):
 
@@ -96,16 +97,16 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 | `Phases5to7IntegrationTest` | HTTP end-to-end: chat (masking, attachments, access), proofs, Direct + Via-platform payments, commission dues and the overdue accept-block, interview dispute resolved by admin, report → block (blacklist, cancellations, refunds, login refused), unblock, ratings, admin stats |
 | `ContactMaskerTest` | phones (incl. Arabic digits), emails (incl. "at/dot"), WhatsApp / Telegram / LinkedIn links masked; normal text untouched |
 | `AuthHardeningIntegrationTest` | refresh cookie (HttpOnly, rotation, reuse rejected, logout), mobile token in body, failed logins counted across rollbacks |
-| `NotificationTextsTest` | every notification has Arabic + English text; emails are RTL for Arabic and escape user text |
+| `NotificationTextsTest` | every notification has text, placeholders are filled, emails escape user text |
 | `ApiSpecTest` | OpenAPI file is consistent |
 | web: `auth.interceptor.spec` | refresh after reload via cookie, one shared refresh for parallel 401s, sign-out when refresh fails |
-| web: `i18n.service.spec`, `shared.spec`, `realtime.service.spec` | AR/EN parity and RTL, error-code messages, anonymous label, route guards, live-message frames |
+| web: `i18n.service.spec`, `shared.spec`, `realtime.service.spec` | English texts and formatting, error-code messages, anonymous label, route guards, live-message frames |
 
 ## Phase status
 
 | Phase | Backend | Angular | Flutter |
 |---|---|---|---|
-| 1 Foundation — monorepo, compose, OpenAPI, JWT + refresh rotation, roles, file upload, AR/EN + RTL | ✅ | ✅ | ⏳ |
+| 1 Foundation — monorepo, compose, OpenAPI, JWT + refresh rotation, roles, file upload, English UI | ✅ | ✅ | ⏳ |
 | 2 Onboarding & LinkedIn-OTP verification, admin queue | ✅ | ✅ | ⏳ |
 | 3 Opportunities, dedup, join as referrer, company-wide + interest notifications | ✅ | ✅ | ⏳ |
 | 4 Points + daily reset, state machine, rejection, CLEAR, expiry jobs, history + timeline | ✅ | ✅ | ⏳ |
