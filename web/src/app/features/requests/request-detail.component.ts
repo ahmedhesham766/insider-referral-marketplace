@@ -43,8 +43,14 @@ const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETE
 
         @if (closedReason(); as reason) { <div class="notice">{{ reason }}</div> }
         @if (r.status === 'REJECTED' && r.rejectionReason) {
-          <div class="notice bad">{{ 'reason.' + r.rejectionReason | t }}
-            @if (rejectFeedback()) { — {{ rejectFeedback() }} }
+          <div class="notice bad stack" style="gap:.35rem">
+            <strong>{{ 'req.rejectedBecause' | t }} {{ 'reason.' + r.rejectionReason | t }}</strong>
+            @if (rejectFeedback()) {
+              <div>
+                <div class="small" style="font-weight:600;opacity:.85">{{ 'req.feedbackFrom' | t }}</div>
+                <p class="user-text" style="white-space:pre-line;margin:0;color:var(--text)">“{{ rejectFeedback() }}”</p>
+              </div>
+            }
           </div>
         }
         @if (r.interviewConfirmDeadline) {
@@ -162,13 +168,22 @@ const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETE
 
       <dialog #rejectDlg>
         <form class="stack" (ngSubmit)="reject()">
-          <h2>{{ 'req.rejectTitle' | t }}</h2>
-          @for (rr of reasons; track rr) {
-            <label class="inline"><input type="radio" name="reason" [value]="rr" [(ngModel)]="rejectReason"> {{ 'reason.' + rr | t }}</label>
-          }
+          <div>
+            <h2>{{ 'req.rejectTitle' | t }}</h2>
+            <p class="muted small" style="margin:0">{{ 'req.rejectIntro' | t }}</p>
+          </div>
+          <div class="stack" style="gap:.45rem" role="radiogroup" [attr.aria-label]="'req.rejectTitle' | t">
+            @for (rr of reasons; track rr) {
+              <label class="choice" [class.chosen]="rejectReason() === rr">
+                <input type="radio" name="reason" [value]="rr" [(ngModel)]="rejectReason">
+                <span><strong>{{ 'reason.' + rr | t }}</strong><span class="muted small" style="display:block;font-weight:400">{{ 'reasonHint.' + rr | t }}</span></span>
+              </label>
+            }
+          </div>
           <label>{{ 'req.feedback' | t }}
-            @if (!needsFeedback()) { <span class="muted small">({{ 'common.optional' | t }})</span> }
-            <textarea name="fb" [(ngModel)]="feedback" maxlength="2000"></textarea>
+            @if (!needsFeedback()) { <span class="muted small" style="font-weight:400">({{ 'common.optional' | t }})</span> }
+            <textarea name="fb" [(ngModel)]="feedback" maxlength="2000" rows="4" [placeholder]="'req.feedbackPlaceholder' | t"></textarea>
+            <span class="muted small" style="font-weight:400">{{ 'req.feedbackHint' | t }}</span>
           </label>
           <div class="row">
             <button type="submit" class="danger" [disabled]="needsFeedback() && !feedback.trim()">{{ 'req.reject' | t }}</button>
@@ -243,8 +258,8 @@ export class RequestDetailComponent implements OnInit {
   req = signal<RequestView | null>(null);
   history = signal<HistoryEntry[]>([]);
   busy = signal(false);
-  reasons: RejectionReason[] = ['CV_NOT_MATCH', 'ROLE_NOT_APPLICABLE', 'CV_NEEDS_IMPROVEMENT', 'OTHER'];
-  rejectReason = signal<RejectionReason>('CV_NOT_MATCH');
+  reasons: RejectionReason[] = ['ROLE_NOT_APPLICABLE', 'CV_NOT_MATCH', 'CV_NEEDS_IMPROVEMENT', 'OTHER'];
+  rejectReason = signal<RejectionReason>('ROLE_NOT_APPLICABLE');
   feedback = '';
   needsFeedback = computed(() => this.rejectReason() === 'CV_NEEDS_IMPROVEMENT' || this.rejectReason() === 'OTHER');
 

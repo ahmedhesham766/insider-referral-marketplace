@@ -28,7 +28,7 @@ public class AuthController {
 
     public AuthController(AuthService auth,
                           @org.springframework.beans.factory.annotation.Value("${app.cookie.secure:false}") boolean secureCookie,
-                          @org.springframework.beans.factory.annotation.Value("${app.jwt.refresh-ttl:P30D}") java.time.Duration refreshTtl) {
+                          @org.springframework.beans.factory.annotation.Value("${app.jwt.refresh-ttl}") java.time.Duration refreshTtl) {
         this.auth = auth;
         this.secureCookie = secureCookie;
         this.refreshTtl = refreshTtl;

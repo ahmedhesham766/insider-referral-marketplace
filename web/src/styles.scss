@@ -293,3 +293,13 @@ dialog::backdrop { background: var(--overlay); backdrop-filter: blur(2px); }
 /* the skip link appears when focused with the keyboard */
 a.sr-only:focus { position: fixed; top: .5rem; inset-inline-start: .5rem; width: auto; height: auto; clip: auto; z-index: 100;
   background: var(--surface); color: var(--text); padding: .5rem .8rem; border-radius: 8px; box-shadow: var(--shadow-lg); }
+
+/* a radio option shown as a card */
+label.choice {
+  flex-direction: row; align-items: flex-start; gap: .65rem; font-weight: 500; cursor: pointer;
+  padding: .7rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+label.choice:hover { border-color: var(--line-strong); }
+label.choice.chosen { border-color: var(--brand); background: var(--brand-soft); }
+label.choice input { margin-top: .2rem; flex: none; }

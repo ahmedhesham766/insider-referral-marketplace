@@ -66,6 +66,7 @@ files have not been run yet** — try them on a staging server first.
 
 | Setting | Values |
 |---|---|
+| `JWT_ACCESS_TTL` / `JWT_REFRESH_TTL` | Session lengths (`app.jwt.access-ttl` / `app.jwt.refresh-ttl`), ISO-8601: default `PT15M` (15 minutes) and `P30D` (30 days). Refresh tokens rotate on every use; reusing an old one signs the user out everywhere; expired ones are deleted nightly |
 | `GOOGLE_CLIENT_ID` | Turns on "Continue with Google". Create an OAuth 2.0 *Web application* client in Google Cloud Console and add your site (e.g. `http://localhost:4200`) under *Authorized JavaScript origins*. Empty = button hidden |
 | `PUSH_PROVIDER` | `log` (dev), `fcm` (`FCM_CREDENTIALS_FILE` = Firebase service-account JSON; dead device tokens are removed) |
 | `MAIL_*` | SMTP for the bilingual HTML emails (links use `WEB_BASE_URL`) |

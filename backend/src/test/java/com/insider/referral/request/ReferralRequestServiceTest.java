@@ -260,6 +260,17 @@ class ReferralRequestServiceTest {
     }
 
     @Test
+    void rejectionNoteReachesTheCandidateWithContactDetailsHidden() {
+        ReferralRequest r = existing(1, RequestStatus.UNDER_REVIEW);
+        service.reject(REFERRER, 1L, new RejectRequest(RejectionReason.CV_NEEDS_IMPROVEMENT,
+                "  Strengthen the system design section. Ping me at ref@corp.com  "));
+        assertThat(r.getStatus()).isEqualTo(RequestStatus.REJECTED);
+        assertThat(r.getRejectionReason()).isEqualTo(RejectionReason.CV_NEEDS_IMPROVEMENT);
+        verify(history).save(argThat(h -> h.getToStatus() == RequestStatus.REJECTED
+                && "Strengthen the system design section. Ping me at [hidden]".equals(h.getReasonText())));
+    }
+
+    @Test
     void rejectionIsNotRefunded() {
         ReferralRequest r = existing(1, RequestStatus.UNDER_REVIEW);
         service.reject(REFERRER, 1L, new RejectRequest(RejectionReason.CV_NOT_MATCH, null));

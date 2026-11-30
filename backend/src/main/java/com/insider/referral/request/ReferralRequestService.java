@@ -236,7 +236,9 @@ public class ReferralRequestService {
         ReferralRequest r = lockOwned(requestId, actor);
         if (r.getStatus() == RequestStatus.REQUESTED) apply(r, RequestEvent.OPEN, actor, null, null);
         r.setRejectionReason(body.reason());
-        apply(r, RequestEvent.REJECT, actor, body.reason().name(), body.feedback());
+        String note = body.feedback() == null || body.feedback().isBlank() ? null
+                : com.insider.referral.chat.ContactMasker.mask(body.feedback().strip());
+        apply(r, RequestEvent.REJECT, actor, body.reason().name(), note);
         return r;
     }
 

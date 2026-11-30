@@ -24,7 +24,7 @@ public class JwtService {
     private final Clock clock;
 
     public JwtService(@Value("${app.jwt.secret}") String secret,
-                      @Value("${app.jwt.access-ttl:PT15M}") Duration accessTtl,
+                      @Value("${app.jwt.access-ttl}") Duration accessTtl,
                       Clock clock) {
         if (secret.length() < 32) throw new IllegalStateException("app.jwt.secret must be at least 32 chars");
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));

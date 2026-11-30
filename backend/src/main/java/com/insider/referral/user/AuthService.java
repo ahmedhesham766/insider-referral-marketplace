@@ -43,7 +43,7 @@ public class AuthService {
                        CandidateProfileRepository candidates,
                        ReferrerProfileRepository referrers, PasswordEncoder encoder, JwtService jwt,
                        SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google, Clock clock,
-                       @Value("${app.jwt.refresh-ttl:P30D}") Duration refreshTtl) {
+                       @Value("${app.jwt.refresh-ttl}") Duration refreshTtl) {
         this.users = users;
         this.blacklist = blacklist;
         this.refreshTokens = refreshTokens;
