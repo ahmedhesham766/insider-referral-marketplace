@@ -200,16 +200,16 @@ def s4(admin, ctx):
     nour, tarek, nokia = ctx["nour"], ctx["tarek"], ctx["nokia"]
     fans = {}
     for key, alert in {"kube": {"keyword": "Kubernetes"}, "java": {"keyword": "Java"}, "company": {"companyId": nokia},
-                       "dataAtNokia": {"roleCategory": "DATA", "companyId": nokia}, "devops": {"roleCategory": "DEVOPS"}}.items():
+                       "dataAtNokia": {"field": "data-and-ai", "companyId": nokia}, "devops": {"specialization": "devops-and-cloud"}}.items():
         c = register(f"Fan {key}", "CANDIDATE"); approve(admin, c)
         expect(f"job alert saved ({key})", put("/candidate/interests", c["token"], {"interests": [alert]}), 200)
         fans[key] = c
     expect("an alert needs a role, company or technology", put("/candidate/interests", fans["java"]["token"], {"interests": [{"seniority": "SENIOR"}]}), 400, "INTEREST_EMPTY")
     link = f"https://nokia.test/jobs/{RUN}"
-    o = post("/opportunities", nour["token"], {"title": "Cloud Platform Engineer", "roleCategory": "DEVOPS", "jobLink": link,
+    o = post("/opportunities", nour["token"], {"title": "Cloud Platform Engineer", "specialization": "devops-and-cloud", "jobLink": link,
                                               "description": "Run our Kubernetes clusters; JavaScript is a plus.", "capacity": 3, "price": 300})
     expect("referrer posts an opportunity", o, 201)
-    dup = post("/opportunities", tarek["token"], {"title": "Cloud Platform Engineer", "roleCategory": "DEVOPS", "jobLink": link, "capacity": 2, "price": 250})
+    dup = post("/opportunities", tarek["token"], {"title": "Cloud Platform Engineer", "specialization": "devops-and-cloud", "jobLink": link, "capacity": 2, "price": 250})
     check("the same job posted again by a colleague is not duplicated", dup.status in (409, 200, 201) and
           (dup.status == 409 or dup.json.get("id") == o["id"]), f"{dup.status} {dup.raw[:200]}")
     time.sleep(0.5)
@@ -351,7 +351,7 @@ def s10(admin, ctx):
     check("account holds both roles", set(me.get("roles", [])) >= {"CANDIDATE", "REFERRER"}, me)
     sw = post("/auth/switch-role", u["token"], {"role": "REFERRER"})
     check("switches to referrer without logging out", sw.status == 200 and sw["user"]["role"] == "REFERRER", sw.raw[:200])
-    expect("as a referrer (not verified yet) can't post", post("/opportunities", sw["accessToken"], {"title": "x", "roleCategory": "DEVOPS",
+    expect("as a referrer (not verified yet) can't post", post("/opportunities", sw["accessToken"], {"title": "x", "specialization": "devops-and-cloud",
            "jobLink": f"https://x.test/{RUN}", "capacity": 1}), 403)
     expect("admin can't switch roles", post("/auth/switch-role", admin, {"role": "CANDIDATE"}), 403)
 
@@ -405,11 +405,61 @@ def s12(admin, ctx):
     expect("log in with the changed password", post("/auth/login", None, {"email": u["email"], "password": "third-pass-1"}), 200)
 
 
+@scenario("13. Any profession: post, browse and filter mechanical, civil, finance and software jobs")
+def s13(admin, ctx):
+    tx = get("/taxonomy").json
+    fields = {f["code"]: f for f in tx["fields"]}
+    check("professions cover engineering, finance, HR, healthcare, not only tech",
+          {"engineering", "finance-and-accounting", "human-resources", "healthcare-and-medical", "software-and-it"} <= set(fields))
+    check("engineering has mechanical, civil and electrical", {"mechanical-engineering", "civil-engineering", "electrical-engineering"}
+          <= {s["code"] for s in fields["engineering"]["specializations"]})
+    check("industries cover more than software", {"automotive", "construction-and-real-estate", "oil-and-gas"} <= {i["code"] for i in tx["industries"]})
+
+    eng = verified_referrer(admin, "Eng Poster", f"BuildCo{RUN}")
+    fin = verified_referrer(admin, "Fin Poster", f"BankCo{RUN}")
+    jobs = {}
+    for key, who, body in [
+        ("mech", eng, {"title": "HVAC Design Engineer", "specialization": "mechanical-engineering", "industry": "construction-and-real-estate",
+                       "skills": ["AutoCAD", "HVAC", "Revit"]}),
+        ("civil", eng, {"title": "Site Civil Engineer", "specialization": "civil-engineering", "skills": ["Primavera", "AutoCAD"]}),
+        ("audit", fin, {"title": "External Auditor", "specialization": "audit", "industry": "banking-and-financial-services",
+                        "skills": ["IFRS", "Excel"]}),
+        ("backend", fin, {"title": "Payments Backend Engineer", "specialization": "backend-development", "skills": ["Java", "Kafka"]}),
+    ]:
+        r = post("/opportunities", who["token"], {**body, "capacity": 2, "jobLink": f"https://jobs.test/{RUN}/{key}"})
+        expect(f"post a {key} job", r, 201)
+        jobs[key] = r.json
+    check("the civil job takes the company's industry (set by the first post)",
+          (jobs["civil"].get("industry") or {}).get("code") == "construction-and-real-estate", jobs["civil"])
+    check("the job shows field › specialization and skills", jobs["mech"]["field"]["name"] == "Engineering"
+          and jobs["mech"]["specialization"]["name"] == "Mechanical Engineering" and "AutoCAD" in jobs["mech"]["skills"], jobs["mech"])
+    expect("a job needs a profession from the list", post("/opportunities", eng["token"], {"title": "x", "specialization": "wizardry",
+           "capacity": 1, "jobLink": f"https://jobs.test/{RUN}/x"}), 400, "INVALID_SPECIALIZATION")
+
+    def ids(query):
+        r = get("/opportunities?size=50&" + query)
+        return {o["id"] for o in r.json["content"]} if r.status == 200 else {"status", r.status}
+    mine = {j["id"] for j in jobs.values()}
+    eng_co, fin_co = jobs["mech"]["companyId"], jobs["audit"]["companyId"]
+    check("a mechanical engineer filters 'Mechanical Engineering'", ids(f"specialization=mechanical-engineering&companyId={eng_co}") == {jobs["mech"]["id"]})
+    check("a civil engineer filters 'Civil Engineering'", ids(f"specialization=civil-engineering&companyId={eng_co}") == {jobs["civil"]["id"]})
+    check("'All of Engineering' shows both", ids(f"field=engineering&companyId={eng_co}") == {jobs["mech"]["id"], jobs["civil"]["id"]})
+    check("finance people find the audit job", ids(f"field=finance-and-accounting&companyId={fin_co}") == {jobs["audit"]["id"]})
+    check("software engineers still find software jobs", ids(f"field=software-and-it&companyId={fin_co}") == {jobs["backend"]["id"]})
+    check("filter by industry", jobs["audit"]["id"] in ids("industry=banking-and-financial-services")
+          and jobs["mech"]["id"] not in ids("industry=banking-and-financial-services"))
+    check("search a skill finds jobs in different fields", ids(f"q=autocad&companyId={eng_co}") == {jobs["mech"]["id"], jobs["civil"]["id"]})
+    check("click a skill to filter by it", ids(f"skill=IFRS&companyId={fin_co}") == {jobs["audit"]["id"]})
+    check("search the profession name", ids(f"q=civil&companyId={eng_co}") == {jobs["civil"]["id"]})
+    check("filters combine (field AND industry)", ids("field=engineering&industry=banking-and-financial-services") & mine == set())
+    check("skill suggestions", "AutoCAD" in get("/skills?q=auto").json)
+
+
 def main():
     print(f"Scenarios against {BASE}  (run {RUN})")
     admin = login(*ADMIN)
     ctx = {}
-    for s in [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12]:
+    for s in [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13]:
         s(admin, ctx)
     failed = [r for r in results if not r[2]]
     print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")

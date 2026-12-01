@@ -58,7 +58,7 @@ class ChatInboxIntegrationTest {
         long refId = body(get(ref, "/api/v1/me")).get("id").asLong();
         long candId = body(get(cand, "/api/v1/me")).get("id").asLong();
 
-        long opp = body(post(ref, "/api/v1/opportunities", Map.of("title", "SRE", "roleCategory", "DEVOPS",
+        long opp = body(post(ref, "/api/v1/opportunities", Map.of("title", "SRE", "specialization", "devops-and-cloud",
                 "jobLink", "https://initrode.test/jobs/1", "capacity", 3))).get("id").asLong();
         long offer = body(get(null, "/api/v1/opportunities/" + opp + "/offers")).get(0).get("offerId").asLong();
         long req = body(post(cand, "/api/v1/requests", Map.of("offerId", offer, "message", "Solved 300 LeetCode problems"))).get("id").asLong();

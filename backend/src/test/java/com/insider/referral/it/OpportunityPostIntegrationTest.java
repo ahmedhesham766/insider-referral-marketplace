@@ -61,13 +61,13 @@ class OpportunityPostIntegrationTest {
         String fan = candidate("fan@post.test");                 // wants to work at Umbrella
         put(fan, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("companyId", umbrella)))).andExpect(status().isOk());
         String dataPerson = candidate("data@post.test");         // only interested in data roles
-        put(dataPerson, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("roleCategory", "DATA")))).andExpect(status().isOk());
+        put(dataPerson, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("field", "data-and-ai")))).andExpect(status().isOk());
         String techFan = candidate("tech@post.test");            // follows a technology: whole word, any case
         put(techFan, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("keyword", "kubernetes")))).andExpect(status().isOk());
         String javaFan = candidate("java@post.test");            // "java" is not "JavaScript"
         put(javaFan, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("keyword", "Java")))).andExpect(status().isOk());
         String dataAtUmbrella = candidate("combo@post.test");    // data roles AT Umbrella: both must match
-        put(dataAtUmbrella, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("roleCategory", "DATA", "companyId", umbrella))))
+        put(dataAtUmbrella, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("field", "data-and-ai", "companyId", umbrella))))
                 .andExpect(status().isOk());
         put(javaFan, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("keyword", "<b>"))))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_KEYWORD"));
@@ -81,14 +81,14 @@ class OpportunityPostIntegrationTest {
                 .andReturn().getResponse().getContentAsString()).get("accessToken").asText();
 
         // a public role needs the job post link; a deadline can't be in the past
-        post(poster, "/api/v1/opportunities", Map.of("title", "Platform Engineer", "roleCategory", "SOFTWARE", "capacity", 2))
+        post(poster, "/api/v1/opportunities", Map.of("title", "Platform Engineer", "specialization", "software-engineering", "capacity", 2))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("JOB_LINK_REQUIRED"));
-        post(poster, "/api/v1/opportunities", Map.of("title", "Platform Engineer", "roleCategory", "SOFTWARE", "capacity", 2,
+        post(poster, "/api/v1/opportunities", Map.of("title", "Platform Engineer", "specialization", "software-engineering", "capacity", 2,
                 "internal", true, "applicationDeadline", LocalDate.now().minusDays(3).toString()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("DEADLINE_IN_PAST"));
 
         // an internal role without a link, with the new details
-        Map<String, Object> internal = new HashMap<>(Map.of("title", "Platform Engineer", "roleCategory", "SOFTWARE", "capacity", 2,
+        Map<String, Object> internal = new HashMap<>(Map.of("title", "Platform Engineer", "specialization", "software-engineering", "capacity", 2,
                 "internal", true, "employmentType", "FULL_TIME", "workMode", "HYBRID",
                 "description", "Run our Kubernetes clusters. JavaScript is a plus."));
         internal.put("applicationDeadline", LocalDate.now().plusDays(10).toString());
@@ -98,7 +98,7 @@ class OpportunityPostIntegrationTest {
         assertThat(opp.get("employmentType").asText()).isEqualTo("FULL_TIME");
         assertThat(opp.get("workMode").asText()).isEqualTo("HYBRID");
         assertThat(opp.get("deadlinePassed").asBoolean()).isFalse();
-        post(poster, "/api/v1/opportunities", Map.of("title", "x", "roleCategory", "SOFTWARE", "capacity", 1, "workMode", "MOON"))
+        post(poster, "/api/v1/opportunities", Map.of("title", "x", "specialization", "software-engineering", "capacity", 1, "workMode", "MOON"))
                 .andExpect(status().isBadRequest());
 
         // who was told

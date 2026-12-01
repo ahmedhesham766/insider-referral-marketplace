@@ -4,6 +4,7 @@ import { Api } from '../../core/api.service';
 import { AdminCompany } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { SkeletonComponent, Toast } from '../../shared/shared';
+import { TaxonomyService } from '../../core/taxonomy.service';
 
 /** Companies people added wait here: approve them, or fix the name first. */
 @Component({
@@ -57,6 +58,12 @@ import { SkeletonComponent, Toast } from '../../shared/shared';
                     <span class="badge" [attr.data-tone]="c.status === 'APPROVED' ? 'good' : 'warn'">{{ 'adminCo.' + c.status | t }}</span>
                   </div>
                   <span class="muted small">{{ 'adminCo.usage' | t: { r: c.referrers, o: c.opportunities } }} · {{ i18n.date(c.createdAt, false) }}</span>
+                  <label class="small inline" style="gap:.4rem;align-items:center">{{ 'tx.industry' | t }}
+                    <select [ngModel]="c.industry?.code ?? ''" (ngModelChange)="setIndustry(c, $event)" [name]="'ind' + c.id" style="max-width:240px">
+                      <option value="">{{ 'adminCo.noIndustry' | t }}</option>
+                      @for (i of tx.industries(); track i.code) { <option [value]="i.code">{{ i.name }}</option> }
+                    </select>
+                  </label>
                 </div>
               }
               @if (editingId() !== c.id) {
@@ -86,7 +93,17 @@ export class AdminCompaniesComponent implements OnInit {
   editName = '';
   q = '';
 
-  ngOnInit() { this.load(); }
+  tx = inject(TaxonomyService);
+
+  ngOnInit() { this.tx.load(); this.load(); }
+
+  /** The company's usual industry: pre-filled when its people post a job. */
+  setIndustry(c: AdminCompany, code: string) {
+    this.api.adminSetCompanyIndustry(c.id, code).subscribe({
+      next: x => { this.replace(x); this.toast.ok(this.i18n.t('common.saved')); },
+      error: e => this.toast.err(this.i18n.error(e)),
+    });
+  }
 
   setStatus(s: 'PENDING' | '') { this.status.set(s); this.load(); }
 

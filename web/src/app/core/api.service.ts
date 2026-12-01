@@ -21,6 +21,12 @@ function params(obj: Record<string, unknown>): HttpParams {
 }
 
 /** One method per operationId in /api/openapi.yaml. */
+/** Every filter is optional; the ones given must all match. Category values are codes from GET /taxonomy. */
+export interface OpportunityFilters {
+  q?: string; field?: string; specialization?: string; industry?: string; skill?: string; companyId?: number;
+  seniority?: string; workMode?: string; employmentType?: string; location?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class Api {
   private http = inject(HttpClient);
@@ -81,8 +87,8 @@ export class Api {
 
   // opportunities
   companies(q?: string) { return this.http.get<Company[]>(`${B}/companies`, { params: params({ q }) }); }
-  searchOpportunities(f: { q?: string; companyId?: number; roleCategory?: string; seniority?: string; location?: string; page?: number; size?: number }) {
-    return this.http.get<Page<Opportunity>>(`${B}/opportunities`, { params: params(f) });
+  searchOpportunities(f: OpportunityFilters & { page?: number; size?: number }) {
+    return this.http.get<Page<Opportunity>>(`${B}/opportunities`, { params: params({ ...f }) });
   }
   opportunity(id: number) { return this.http.get<Opportunity>(`${B}/opportunities/${id}`); }
   createOpportunity(body: CreateOpportunity) { return this.http.post<Opportunity>(`${B}/opportunities`, body); }
@@ -191,6 +197,9 @@ export class Api {
   }
   adminApproveCompany(id: number) { return this.http.post<AdminCompany>(`${B}/admin/companies/${id}/approve`, {}); }
   adminRenameCompany(id: number, name: string) { return this.http.put<AdminCompany>(`${B}/admin/companies/${id}`, { name }); }
+  /** "" clears it. */
+  adminSetCompanyIndustry(id: number, industry: string) { return this.http.put<AdminCompany>(`${B}/admin/companies/${id}`, { industry }); }
+  company(id: number) { return this.http.get<Company>(`${B}/companies/${id}`); }
   adminStats() { return this.http.get<AdminStats>(`${B}/admin/stats`); }
   updateSettings(values: Record<string, string>) { return this.http.put<Record<string, string>>(`${B}/admin/settings`, values); }
 }

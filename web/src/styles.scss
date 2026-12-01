@@ -305,3 +305,7 @@ label.choice {
 label.choice:hover { border-color: var(--line-strong); }
 label.choice.chosen { border-color: var(--brand); background: var(--brand-soft); }
 label.choice input { margin-top: .2rem; flex: none; }
+
+/* a label above a custom control (pickers), and the small help text under a field */
+.field-label { font-weight: 600; font-size: .88rem; }
+.hint { color: var(--muted); font-size: .8rem; }

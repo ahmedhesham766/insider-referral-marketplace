@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 import com.insider.referral.profile.PublicReferrerView;
+import com.insider.referral.taxonomy.TaxonomyService.Label;
 
 import jakarta.validation.constraints.*;
 
@@ -14,8 +15,12 @@ public final class OpportunityDtos {
             @NotBlank @Size(max = 255) String title,
             @Size(max = 1024) @Pattern(regexp = "^https?://.+", message = "must be a URL") String jobLink,
             @Size(max = 255) String jobExternalId,
-            @NotBlank @Size(max = 64) String roleCategory,
-            @Size(max = 32) String seniority,
+            /** Profession: a specialization code from GET /taxonomy, e.g. "mechanical-engineering". */
+            @NotBlank @Size(max = 80) String specialization,
+            /** Employer's industry code; defaults to the company's. */
+            @Size(max = 64) String industry,
+            @Size(max = 15) java.util.List<@Size(max = 40) String> skills,
+            @Pattern(regexp = "INTERN|JUNIOR|MID|SENIOR|LEAD|MANAGER|DIRECTOR|EXECUTIVE") String seniority,
             @Size(max = 128) String location,
             @Size(max = 10000) String description,
             @DecimalMin("1") @DecimalMax("100000") BigDecimal price,
@@ -33,7 +38,8 @@ public final class OpportunityDtos {
                               @Min(1) @Max(500) Integer capacity) {}
 
     public record OpportunityDto(Long id, Long companyId, String companyName, String title, String jobLink,
-                                 String jobExternalId, String roleCategory, String seniority, String location,
+                                 String jobExternalId, Label field, Label specialization, Label industry,
+                                 java.util.List<String> skills, String seniority, String location,
                                  String description, boolean internal, String employmentType, String workMode,
                                  java.time.LocalDate applicationDeadline, boolean deadlinePassed,
                                  Opportunity.Status status, long openOffers, Instant createdAt) {}

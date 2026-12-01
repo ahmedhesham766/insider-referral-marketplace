@@ -71,7 +71,7 @@ class DualRoleIntegrationTest {
         }
         put(ref, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM", "nickname", nick()))
                 .andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
-        long opp = body(post(ref, "/api/v1/opportunities", Map.of("title", "Backend Engineer", "roleCategory", "SOFTWARE",
+        long opp = body(post(ref, "/api/v1/opportunities", Map.of("title", "Backend Engineer", "specialization", "software-engineering",
                 "jobLink", "https://initech.test/jobs/1", "price", 250, "capacity", 3))).get("id").asLong();
         long offer = body(get(null, "/api/v1/opportunities/" + opp + "/offers")).get(0).get("offerId").asLong();
 
@@ -119,7 +119,7 @@ class DualRoleIntegrationTest {
 
         // as an employee: verify and post, with the same token
         verify(admin, me, "both@dual.test", "Hooli");
-        long myOpp = body(post(me, "/api/v1/opportunities", Map.of("title", "Data Engineer", "roleCategory", "DATA",
+        long myOpp = body(post(me, "/api/v1/opportunities", Map.of("title", "Data Engineer", "specialization", "data-engineering",
                 "jobLink", "https://hooli.test/jobs/1", "capacity", 3))).get("id").asLong();
         long myOffer = body(get(null, "/api/v1/opportunities/" + myOpp + "/offers")).get(0).get("offerId").asLong();
 
@@ -127,7 +127,7 @@ class DualRoleIntegrationTest {
         String other = token(post(null, "/api/v1/auth/register", Map.of("email", "other@dual.test", "password", "password123",
                 "role", "REFERRER", "fullName", "Other Ref", "linkedinUrl", "linkedin.com/in/other-ref")));
         verify(admin, other, "other@dual.test", "Pied Piper");
-        long theirOpp = body(post(other, "/api/v1/opportunities", Map.of("title", "Backend Engineer", "roleCategory", "BACKEND",
+        long theirOpp = body(post(other, "/api/v1/opportunities", Map.of("title", "Backend Engineer", "specialization", "backend-development",
                 "jobLink", "https://piedpiper.test/jobs/1", "capacity", 3))).get("id").asLong();
         long theirOffer = body(get(null, "/api/v1/opportunities/" + theirOpp + "/offers")).get(0).get("offerId").asLong();
 

@@ -5,12 +5,14 @@ import { CandidateProfile, Company, Interest, PointsBalance } from '../../core/a
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { CvLinksComponent } from './cv-links.component';
 import { AvatarComponent } from '../../shared/avatar.component';
-import { ROLE_CATEGORIES, SENIORITIES, Toast, SkeletonComponent } from '../../shared/shared';
+import { Toast, SkeletonComponent } from '../../shared/shared';
+import { Profession, TaxonomyService } from '../../core/taxonomy.service';
+import { ProfessionPickerComponent } from '../../shared/profession-picker.component';
 
 @Component({
   selector: 'app-candidate-profile',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, SkeletonComponent, CvLinksComponent, AvatarComponent],
+  imports: [FormsModule, TranslatePipe, SkeletonComponent, CvLinksComponent, AvatarComponent, ProfessionPickerComponent],
   template: `
     <main class="container stack">
       <h1>{{ 'candidate.profileTitle' | t }}</h1>
@@ -55,9 +57,10 @@ import { ROLE_CATEGORIES, SENIORITIES, Toast, SkeletonComponent } from '../../sh
           <p class="muted small">{{ 'candidate.interestsText' | t }}</p>
           @for (it of interests; track $index) {
             <div class="row">
-              <select [(ngModel)]="it.roleCategory" [name]="'rc' + $index">
-                <option [ngValue]="null">{{ 'opp.allRoles' | t }}</option>
-                @for (r of roles; track r) { <option [ngValue]="r">{{ 'roleCat.' + r | t }}</option> }
+              <app-profession-picker [value]="professionOf(it)" (valueChange)="setProfession(it, $event)" style="flex:2;min-width:220px" />
+              <select [(ngModel)]="it.industry" [name]="'in' + $index" [attr.aria-label]="'tx.industry' | t">
+                <option [ngValue]="null">{{ 'tx.anyIndustry' | t }}</option>
+                @for (i of tx.industries(); track i.code) { <option [ngValue]="i.code">{{ i.name }}</option> }
               </select>
               <select [(ngModel)]="it.companyId" [name]="'co' + $index">
                 <option [ngValue]="null">{{ 'candidate.anyCompany' | t }}</option>
@@ -67,7 +70,7 @@ import { ROLE_CATEGORIES, SENIORITIES, Toast, SkeletonComponent } from '../../sh
                      [placeholder]="'candidate.keywordPlaceholder' | t" [attr.aria-label]="'candidate.keyword' | t">
               <select [(ngModel)]="it.seniority" [name]="'se' + $index">
                 <option [ngValue]="null">{{ 'opp.allSeniority' | t }}</option>
-                @for (s of seniorities; track s) { <option [ngValue]="s">{{ 'seniority.' + s | t }}</option> }
+                @for (s of tx.seniorities(); track s) { <option [ngValue]="s">{{ 'seniority.' + s | t }}</option> }
               </select>
               <button class="secondary" (click)="interests.splice($index, 1)">{{ 'candidate.remove' | t }}</button>
             </div>
@@ -86,8 +89,9 @@ export class CandidateProfileComponent implements OnInit {
   private api = inject(Api);
   private i18n = inject(I18n);
   private toast = inject(Toast);
-  roles = ROLE_CATEGORIES;
-  seniorities = SENIORITIES;
+  tx = inject(TaxonomyService);
+  /** One picker value per alert row, so the picker isn't handed a new object on every check. */
+  private professions = new WeakMap<Interest, Profession | null>();
   profile = signal<CandidateProfile | null>(null);
   points = signal<PointsBalance | null>(null);
   companies = signal<Company[]>([]);
@@ -99,7 +103,7 @@ export class CandidateProfileComponent implements OnInit {
   ngOnInit() {
     this.api.candidateProfile().subscribe(p => { this.profile.set(p); this.fullName = p.fullName; });
     this.api.points().subscribe(p => this.points.set(p));
-    this.api.interests().subscribe(l => (this.interests = l.map(i => ({ roleCategory: null, companyId: null, seniority: null, keyword: null, ...i }))));
+    this.api.interests().subscribe(l => (this.interests = l.map(i => ({ field: null, specialization: null, industry: null, companyId: null, seniority: null, keyword: null, ...i }))));
     this.api.companies().subscribe(c => this.companies.set(c));
   }
 
@@ -124,11 +128,22 @@ export class CandidateProfileComponent implements OnInit {
     });
   }
 
-  addInterest() { this.interests.push({ roleCategory: null, companyId: null, seniority: null, keyword: null }); }
+  addInterest() { this.interests.push({ field: null, specialization: null, industry: null, companyId: null, seniority: null, keyword: null }); }
+
+  professionOf(i: Interest): Profession | null {
+    if (!this.professions.has(i)) this.professions.set(i, i.field || i.specialization ? { field: i.field, specialization: i.specialization } : null);
+    return this.professions.get(i)!;
+  }
+
+  setProfession(i: Interest, p: Profession | null) {
+    i.field = p?.field ?? null;
+    i.specialization = p?.specialization ?? null;
+    this.professions.set(i, p);
+  }
 
   saveInterests() {
     const list = this.interests.map(i => ({ ...i, keyword: i.keyword?.trim() || null }))
-      .filter(i => i.roleCategory || i.companyId || i.keyword);
+      .filter(i => i.field || i.specialization || i.industry || i.companyId || i.keyword);
     this.api.replaceInterests(list).subscribe({
       next: l => { this.interests = l; this.toast.ok(this.i18n.t('common.saved')); },
       error: e => this.toast.err(this.i18n.error(e)),

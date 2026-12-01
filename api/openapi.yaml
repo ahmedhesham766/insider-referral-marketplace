@@ -333,6 +333,27 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StartVerification' } } } }
       responses: { '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Verification' } } } } }
 
+  /api/v1/taxonomy:
+    get:
+      tags: [opportunities]
+      operationId: taxonomy
+      security: []
+      description: Job categories for any profession (see docs/job-taxonomy.md) - fields with their specializations, industries, levels. Cached 10 minutes.
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Taxonomy' } } } } }
+  /api/v1/skills:
+    get:
+      tags: [opportunities]
+      operationId: suggestSkills
+      security: []
+      parameters: [ { name: q, in: query, schema: { type: string } } ]
+      responses: { '200': { description: Up to 10 skill names, most used first, content: { application/json: { schema: { type: array, items: { type: string } } } } } }
+  /api/v1/admin/taxonomy:
+    get:
+      tags: [admin]
+      operationId: adminTaxonomy
+      description: Like GET /taxonomy with hidden entries (active false). Add with POST /admin/taxonomy/fields, /fields/{code}/specializations, /industries {name}; rename or hide with PUT /admin/taxonomy/{fields|specializations|industries}/{code} {name?, active?}.
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Taxonomy' } } } } }
+
   /api/v1/opportunities:
     get:
       tags: [opportunities]
@@ -341,8 +362,13 @@ paths:
       parameters:
         - { name: q, in: query, schema: { type: string } }
         - { name: companyId, in: query, schema: { type: integer, format: int64 } }
-        - { name: roleCategory, in: query, schema: { type: string } }
-        - { name: seniority, in: query, schema: { type: string } }
+        - { name: field, in: query, schema: { type: string, example: engineering }, description: A whole field (code from GET /taxonomy) }
+        - { name: specialization, in: query, schema: { type: string, example: mechanical-engineering } }
+        - { name: industry, in: query, schema: { type: string, example: automotive } }
+        - { name: skill, in: query, schema: { type: string, example: AutoCAD }, description: Exact skill, any case }
+        - { name: seniority, in: query, schema: { $ref: '#/components/schemas/Seniority' } }
+        - { name: workMode, in: query, schema: { type: string, enum: [ONSITE, HYBRID, REMOTE] } }
+        - { name: employmentType, in: query, schema: { type: string, enum: [FULL_TIME, PART_TIME, CONTRACT, INTERNSHIP] } }
         - { name: location, in: query, schema: { type: string } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
@@ -922,9 +948,11 @@ components:
       properties: { fullName: { type: string } }
     Interest:
       type: object
-      description: A job alert. Every field that is set must match; at least roleCategory, companyId or keyword is set.
+      description: A job alert. Every part that is set must match; at least field (or specialization), industry, companyId or keyword is set.
       properties:
-        roleCategory: { type: string }
+        field: { type: string, description: Field code; implied by specialization }
+        specialization: { type: string }
+        industry: { type: string }
         companyId: { type: integer, format: int64 }
         seniority: { type: string }
         location: { type: string }
@@ -1060,15 +1088,35 @@ components:
         expired: { type: boolean }
         createdAt: { type: string, format: date-time }
 
+    Label:
+      type: object
+      properties: { code: { type: string }, name: { type: string } }
+    Seniority: { type: string, enum: [INTERN, JUNIOR, MID, SENIOR, LEAD, MANAGER, DIRECTOR, EXECUTIVE] }
+    Taxonomy:
+      type: object
+      properties:
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string, example: engineering }
+              name: { type: string, example: Engineering }
+              specializations: { type: array, items: { $ref: '#/components/schemas/Label' } }
+        industries: { type: array, items: { $ref: '#/components/schemas/Label' } }
+        seniorities: { type: array, items: { $ref: '#/components/schemas/Seniority' } }
+
     CreateOpportunity:
       type: object
-      required: [title, roleCategory, capacity]
+      required: [title, specialization, capacity]
       properties:
         title: { type: string }
         jobLink: { type: string, description: 'Link to the job post. Required unless internal is true; used for dedup' }
         jobExternalId: { type: string, description: Recommended; used for dedup }
-        roleCategory: { type: string, example: BACKEND }
-        seniority: { type: string, example: SENIOR }
+        specialization: { type: string, example: mechanical-engineering, description: Profession (code from GET /taxonomy) }
+        industry: { type: string, example: automotive, description: Defaults to the company's industry }
+        skills: { type: array, maxItems: 15, items: { type: string, maxLength: 40 }, example: [AutoCAD, HVAC] }
+        seniority: { $ref: '#/components/schemas/Seniority' }
         location: { type: string }
         description: { type: string }
         price: { type: number, description: 'EGP; defaults to offer.defaultPrice (200)' }
@@ -1093,7 +1141,10 @@ components:
         title: { type: string }
         jobLink: { type: string }
         jobExternalId: { type: string }
-        roleCategory: { type: string }
+        field: { $ref: '#/components/schemas/Label' }
+        specialization: { $ref: '#/components/schemas/Label' }
+        industry: { $ref: '#/components/schemas/Label' }
+        skills: { type: array, items: { type: string } }
         seniority: { type: string }
         location: { type: string }
         description: { type: string }
@@ -1156,7 +1207,7 @@ components:
         id: { type: integer, format: int64 }
         title: { type: string }
         companyName: { type: string }
-        roleCategory: { type: string }
+        specialization: { type: string, description: Its name, e.g. Civil Engineering }
         seniority: { type: string }
         location: { type: string }
         jobLink: { type: string }

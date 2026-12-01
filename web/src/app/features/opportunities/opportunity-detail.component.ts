@@ -21,10 +21,13 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from
     <main class="container stack">
       @if (opp(); as o) {
         <section class="card stack">
-          <div class="muted">{{ o.companyName }}</div>
+          <div class="muted">{{ o.companyName }}@if (o.industry) { · {{ o.industry.name }} }</div>
           <h1>{{ o.title }}</h1>
           <div class="row small">
-            <span class="badge">{{ 'roleCat.' + o.roleCategory | t }}</span>
+            @if (o.specialization) {
+              <a class="badge" [routerLink]="['/opportunities']" [queryParams]="{ specialization: o.specialization.code }"
+                 [title]="'tx.moreLikeThis' | t">{{ o.field?.name }} › {{ o.specialization.name }}</a>
+            }
             @if (o.seniority) { <span class="badge" data-tone="muted">{{ 'seniority.' + o.seniority | t }}</span> }
             @if (o.location) { <span class="muted">{{ o.location }}</span> }
             @if (o.jobLink) { <a [href]="o.jobLink" target="_blank" rel="noopener">{{ 'opp.jobLink' | t }} ↗</a> }
@@ -43,6 +46,14 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from
             <div>
               <button class="secondary small" (click)="toggleFollow(o.companyId)" [disabled]="followBusy()">
                 {{ (following() ? 'opp.unfollowCompany' : 'opp.followCompany') | t: { company: o.companyName } }}</button>
+            </div>
+          }
+          @if (o.skills.length) {
+            <div class="row small" style="gap:.35rem">
+              <span class="muted">{{ 'tx.skills' | t }}:</span>
+              @for (s of o.skills; track s) {
+                <a class="badge" data-tone="muted" [routerLink]="['/opportunities']" [queryParams]="{ skill: s }">{{ s }}</a>
+              }
             </div>
           }
           @if (o.description) { <p class="user-text" style="white-space:pre-line">{{ o.description }}</p> }
@@ -181,16 +192,22 @@ export class OpportunityDetailComponent implements OnInit {
     if (this.auth.holds('CANDIDATE')) {
       this.api.opportunity(id).subscribe(o => this.api.interests().subscribe(list => {
         this.interestList = list;
-        this.following.set(list.some(i => i.companyId === o.companyId && !i.roleCategory && !i.seniority));
+        this.following.set(list.some(i => this.companyOnly(i, o.companyId)));
       }));
     }
+  }
+
+  /** An alert on the company alone (no profession, industry, keyword or level). */
+  private companyOnly(i: { companyId?: number | null; field?: string | null; specialization?: string | null; industry?: string | null;
+                           keyword?: string | null; seniority?: string | null }, companyId: number) {
+    return i.companyId === companyId && !i.field && !i.specialization && !i.industry && !i.keyword && !i.seniority;
   }
 
   /** "Tell me about new jobs at this company": a company-only interest. */
   toggleFollow(companyId: number) {
     const next = this.following()
-      ? this.interestList.filter(i => !(i.companyId === companyId && !i.roleCategory && !i.seniority))
-      : [...this.interestList, { roleCategory: null, companyId, seniority: null }];
+      ? this.interestList.filter(i => !this.companyOnly(i, companyId))
+      : [...this.interestList, { companyId }];
     this.followBusy.set(true);
     this.api.replaceInterests(next).subscribe({
       next: list => {

@@ -152,7 +152,7 @@ class ReferralLifecycleIntegrationTest {
     // ------------------------------------------------------------------ helpers
 
     private static Map<String, Object> opportunityBody(String link) {
-        return Map.of("title", "Senior Backend Engineer", "jobLink", link, "roleCategory", "BACKEND",
+        return Map.of("title", "Senior Backend Engineer", "jobLink", link, "specialization", "backend-development",
                 "seniority", "SENIOR", "location", "Cairo", "capacity", 5);
     }
 

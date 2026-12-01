@@ -65,7 +65,7 @@ class Phases5to7IntegrationTest {
         User platform = verifiedReferrer(admin, "Globex", "PLATFORM", null);
         User cand = candidate();
 
-        long opp = body(post(direct.token, "/api/v1/opportunities", Map.of("title", "Data Engineer", "roleCategory", "DATA",
+        long opp = body(post(direct.token, "/api/v1/opportunities", Map.of("title", "Data Engineer", "specialization", "data-engineering",
                 "jobLink", "https://globex.test/jobs/" + SEQ.incrementAndGet(), "price", 300, "capacity", 3))).get("id").asLong();
         long offerDirect = offerOf(opp, 0);
         post(platform.token, "/api/v1/opportunities/" + opp + "/offers", Map.of("price", 200, "capacity", 3)).andExpect(status().isCreated());
@@ -139,7 +139,7 @@ class Phases5to7IntegrationTest {
 
         // Overdue commission blocks accepting (due date pushed into the past via the config).
         put(admin, "/api/v1/admin/settings", Map.of("payment.commissionOverdueDays", "0")).andExpect(status().isOk());
-        long opp2 = body(post(direct.token, "/api/v1/opportunities", Map.of("title", "ML Engineer", "roleCategory", "DATA",
+        long opp2 = body(post(direct.token, "/api/v1/opportunities", Map.of("title", "ML Engineer", "specialization", "data-engineering",
                 "jobLink", "https://globex.test/jobs/" + SEQ.incrementAndGet(), "capacity", 3))).get("id").asLong();
         User cand2 = candidate();
         long req2 = body(post(cand2.token, "/api/v1/requests", Map.of("offerId", offerOf(opp2, 0)))).get("id").asLong();

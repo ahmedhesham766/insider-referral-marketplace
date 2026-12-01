@@ -17,7 +17,8 @@ public final class RequestDtos {
 
     public record RejectRequest(@NotNull RejectionReason reason, @Size(max = 2000) String feedback) {}
 
-    public record OpportunitySummary(Long id, String title, String companyName, String roleCategory,
+    /** specialization: its display name, e.g. "Civil Engineering". */
+    public record OpportunitySummary(Long id, String title, String companyName, String specialization,
                                      String seniority, String location, String jobLink) {}
 
     /** Visible to the referrer only (plus admin). */

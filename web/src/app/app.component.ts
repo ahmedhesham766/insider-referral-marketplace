@@ -176,6 +176,7 @@ import { Realtime } from './core/realtime.service';
         <a routerLink="/admin/payments" routerLinkActive="active">{{ 'nav.adminPayments' | t }}</a>
         <a routerLink="/admin/users" routerLinkActive="active">{{ 'nav.adminUsers' | t }}</a>
         <a routerLink="/admin/companies" routerLinkActive="active">{{ 'nav.adminCompanies' | t }}</a>
+        <a routerLink="/admin/categories" routerLinkActive="active">{{ 'nav.adminCategories' | t }}</a>
         <a routerLink="/admin/settings" routerLinkActive="active">{{ 'nav.adminSettings' | t }}</a>
       } @else {
         <!-- every role the account holds, side by side: nothing to switch -->

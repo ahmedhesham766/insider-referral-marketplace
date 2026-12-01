@@ -44,12 +44,15 @@ public class OpportunityService {
     private final AuditService audit;
     private final Guards guards;
     private final Clock clock;
+    private final com.insider.referral.taxonomy.TaxonomyService taxonomy;
 
     public OpportunityService(OpportunityRepository opportunities, ReferrerOfferRepository offers,
                               CompanyRepository companies, ReferrerProfileRepository referrers,
                               CandidateInterestRepository interests, ReferrerPresenter presenter,
                               ReferralRequestService requestService, NotificationService notifications,
-                              SettingsService settings, AuditService audit, Guards guards, Clock clock) {
+                              SettingsService settings, AuditService audit, Guards guards, Clock clock,
+                              com.insider.referral.taxonomy.TaxonomyService taxonomy) {
+        this.taxonomy = taxonomy;
         this.opportunities = opportunities;
         this.offers = offers;
         this.companies = companies;
@@ -84,13 +87,22 @@ public class OpportunityService {
             });
         }
 
+        com.insider.referral.taxonomy.TaxonomyService.Profession profession = taxonomy.profession(body.specialization());
+        Long industryId = taxonomy.industryId(body.industry());
+        Company company = companies.findById(me.getCompanyId()).orElseThrow();
+        if (industryId == null) industryId = company.getIndustryId();          // the company's usual industry
+        else if (company.getIndustryId() == null) company.setIndustryId(industryId); // the first post sets it
+
         Opportunity o = new Opportunity();
         o.setCompanyId(me.getCompanyId()); // always the referrer's own company
         o.setCreatedBy(referrerId);
         o.setTitle(body.title().trim());
         o.setJobLink(jobLink);
         o.setJobExternalId(jobId);
-        o.setRoleCategory(body.roleCategory());
+        o.setFieldId(profession.field().getId());
+        o.setSpecializationId(profession.specialization().getId());
+        o.setIndustryId(industryId);
+        o.getSkills().addAll(taxonomy.skills(body.skills()));
         o.setSeniority(blankToNull(body.seniority()));
         o.setLocation(blankToNull(body.location()));
         o.setDescription(body.description());
@@ -120,8 +132,11 @@ public class OpportunityService {
 
         java.util.Set<Long> skip = new java.util.HashSet<>(colleagues);
         skip.add(posterId);
-        String text = (o.getTitle() + " " + (o.getDescription() == null ? "" : o.getDescription()));
-        List<Long> candidates = interests.findMatching(o.getRoleCategory(), o.getCompanyId(), o.getSeniority(), o.getLocation())
+        // keywords look in the title, the description and the skills
+        String text = o.getTitle() + " " + (o.getDescription() == null ? "" : o.getDescription()) + " "
+                + o.getSkills().stream().map(s -> s.getName()).collect(java.util.stream.Collectors.joining(" , "));
+        List<Long> candidates = interests.findMatching(o.getFieldId(), o.getSpecializationId(), o.getIndustryId(),
+                        o.getCompanyId(), o.getSeniority(), o.getLocation())
                 .stream().filter(i -> i.getKeyword() == null || mentions(text, i.getKeyword()))
                 .map(i -> i.getUserId()).distinct().filter(id -> !skip.contains(id)).toList();
         notifications.notifyAll(candidates, NotificationType.NEW_OPPORTUNITY_MATCH, Map.of("opportunityId", o.getId(),
@@ -202,10 +217,15 @@ public class OpportunityService {
 
     // ---- reads ----
 
-    public Page<OpportunityDto> search(String q, Long companyId, String roleCategory, String seniority, String location,
-                                       int page, int size) {
-        return opportunities.search(blankToNull(q), companyId, blankToNull(roleCategory), blankToNull(seniority),
-                blankToNull(location), PageRequest.of(page, Math.min(size, 50))).map(this::toDto);
+    /** Every filter is optional; the ones given must all match. Category filters use codes from GET /taxonomy. */
+    public record Filters(String q, Long companyId, String field, String specialization, String industry, String skill,
+                          String seniority, String workMode, String employmentType, String location) {}
+
+    public Page<OpportunityDto> search(Filters f, int page, int size) {
+        return opportunities.search(blankToNull(f.q()), f.companyId(), taxonomy.fieldId(f.field()),
+                taxonomy.specializationId(f.specialization()), taxonomy.industryId(f.industry()), blankToNull(f.seniority()),
+                blankToNull(f.workMode()), blankToNull(f.employmentType()), blankToNull(f.location()), taxonomy.skillId(f.skill()),
+                PageRequest.of(page, Math.min(size, 50))).map(this::toDto);
     }
 
     public OpportunityDto get(Long id) {
@@ -254,7 +274,10 @@ public class OpportunityService {
 
     private OpportunityDto toDto(Opportunity o) {
         return new OpportunityDto(o.getId(), o.getCompanyId(), companyName(o.getCompanyId()), o.getTitle(), o.getJobLink(),
-                o.getJobExternalId(), o.getRoleCategory(), o.getSeniority(), o.getLocation(), o.getDescription(),
+                o.getJobExternalId(), taxonomy.field(o.getFieldId()), taxonomy.specialization(o.getSpecializationId()),
+                taxonomy.industry(o.getIndustryId()),
+                o.getSkills().stream().map(s -> s.getName()).sorted(String.CASE_INSENSITIVE_ORDER).toList(),
+                o.getSeniority(), o.getLocation(), o.getDescription(),
                 o.isInternal(), o.getEmploymentType(), o.getWorkMode(), o.getApplicationDeadline(),
                 o.getApplicationDeadline() != null && o.getApplicationDeadline().isBefore(today()),
                 o.getStatus(), offers.countByOpportunityIdAndStatus(o.getId(), ReferrerOffer.Status.OPEN), o.getCreatedAt());

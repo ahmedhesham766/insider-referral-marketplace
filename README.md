@@ -51,6 +51,11 @@ docker compose up --build
   "nokia" finds "Nokia"). If it isn't there they add it; a new company waits for approval. Admins fix its name and
   approve it under Admin → Companies (approving the referrer's LinkedIn code approves it too). Two companies can't share
   a name in any case.
+- Jobs for every profession (see `docs/job-taxonomy.md`): a job has a profession (field › specialization, e.g.
+  Engineering › Civil Engineering, Finance › Audit, Software & IT › Backend Development), the employer's industry and
+  free skills. Search by title, profession or skill; filter by profession, industry, company, level, work mode, job
+  type and location; follow any mix of these in job alerts. Admins add, rename or hide categories under Admin →
+  Categories (no release needed) and set each company's industry.
 - Email: a new email/password account gets a link to confirm its address (Google sign-ups are already confirmed);
   until then a banner asks for it and no emails are sent to that address. "Forgot password?" emails a one-time
   link (1 hour; same answer for unknown emails); a reset signs out every session. Change or set a password from the

@@ -1,3 +1,4 @@
+import { Label } from './taxonomy.service';
 // Typed mirror of /api/openapi.yaml. Keep in sync with the contract.
 
 export type Role = 'CANDIDATE' | 'REFERRER' | 'ADMIN';
@@ -47,7 +48,11 @@ export interface CandidateProfile { userId: number; fullName: string; photoFileI
 /** A link to one of the job seeker's CVs (e.g. a Google Drive share link) with a name like "Backend Engineer". */
 export interface Cv { id: number; label: string; url: string; createdAt: string; }
 /** A job alert: everything set must match (role AND company AND technology). */
-export interface Interest { roleCategory?: string | null; companyId?: number | null; seniority?: string | null; location?: string | null; keyword?: string | null; }
+export interface Interest {
+  /** Codes from GET /taxonomy; a specialization implies its field. */
+  field?: string | null; specialization?: string | null; industry?: string | null;
+  companyId?: number | null; seniority?: string | null; location?: string | null; keyword?: string | null;
+}
 export interface PointsBalance { balance: number; dailyAllowance: number; nextResetAt: string; }
 
 export interface ReferrerStats {
@@ -72,8 +77,8 @@ export interface PayoutPreview {
 export interface FileInfo { id: number; purpose: FilePurpose; originalName: string; mime: string; size: number; }
 export interface DownloadUrl { url: string; expiresAt: string; }
 /** {@code approved}: false while our team hasn't checked a company someone added. */
-export interface Company { id: number; name: string; approved: boolean; }
-export interface AdminCompany { id: number; name: string; status: 'PENDING' | 'APPROVED'; createdAt: string; referrers: number; opportunities: number; }
+export interface Company { id: number; name: string; approved: boolean; industry?: Label | null; }
+export interface AdminCompany { id: number; name: string; status: 'PENDING' | 'APPROVED'; createdAt: string; referrers: number; opportunities: number; industry?: Label | null; }
 
 export interface Verification {
   id: number; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUPERSEDED'; otp?: string; platformLinkedinUrl: string;
@@ -85,7 +90,10 @@ export interface AdminVerification {
   roleTitle: string; expiresAt: string; expired: boolean; createdAt: string; newCompany?: boolean; }
 
 export interface CreateOpportunity {
-  title: string; jobLink?: string; jobExternalId?: string; roleCategory: string; seniority?: string; location?: string;
+  title: string; jobLink?: string; jobExternalId?: string;
+  /** Profession: a specialization code; industry: defaults to the company's; skills: up to 15. */
+  specialization: string; industry?: string; skills?: string[];
+  seniority?: string; location?: string;
   description?: string; price?: number; capacity: number;
   /** Not publicly advertised: the job link becomes optional. */
   internal?: boolean; employmentType?: EmploymentType; workMode?: WorkMode; applicationDeadline?: string;
@@ -94,7 +102,8 @@ export type EmploymentType = 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERNSHI
 export type WorkMode = 'ONSITE' | 'HYBRID' | 'REMOTE';
 export interface Opportunity {
   id: number; companyId: number; companyName: string; title: string; jobLink?: string; jobExternalId?: string;
-  roleCategory: string; seniority?: string; location?: string; description?: string;
+  field?: Label; specialization?: Label; industry?: Label; skills: string[];
+  seniority?: string; location?: string; description?: string;
   internal: boolean; employmentType?: EmploymentType; workMode?: WorkMode; applicationDeadline?: string; deadlinePassed: boolean;
   status: 'OPEN' | 'CLOSED' | 'DELETED'; openOffers: number; createdAt: string;
 }
@@ -110,7 +119,7 @@ export interface MyOffer {
 export interface CreateRequest { offerId: number; cvId?: number; linkedinUrl?: string; message?: string; }
 export interface RequestView {
   id: number; status: RequestStatus; disputed: boolean;
-  opportunity: { id: number; title: string; companyName: string; roleCategory: string; seniority?: string; location?: string; jobLink?: string };
+  opportunity: { id: number; title: string; companyName: string; specialization?: string; seniority?: string; location?: string; jobLink?: string };
   offerId: number; price: number; payoutMode?: PayoutMode; message?: string; rejectionReason?: RejectionReason;
   expiresAt?: string; interviewConfirmDeadline?: string; createdAt: string; updatedAt: string;
   referrer: PublicReferrer; candidate?: { fullName: string; photoFileId?: number; linkedinUrl: string; cvLabel?: string; cvUrl?: string };

@@ -20,7 +20,16 @@ public class Opportunity {
     private String title;
     private String jobLink;
     private String jobExternalId;
-    private String roleCategory;
+    /** Profession: the specialization, and its field (kept here so "all Engineering" is one indexed filter). */
+    private Long fieldId;
+    private Long specializationId;
+    /** What the employer does (defaults to the company's industry). */
+    private Long industryId;
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(name = "opportunity_skills", joinColumns = @JoinColumn(name = "opportunity_id"),
+               inverseJoinColumns = @JoinColumn(name = "skill_id"))
+    @org.hibernate.annotations.BatchSize(size = 50)
+    private java.util.Set<com.insider.referral.taxonomy.Skill> skills = new java.util.LinkedHashSet<>();
     private String seniority;
     private String location;
     private String description;

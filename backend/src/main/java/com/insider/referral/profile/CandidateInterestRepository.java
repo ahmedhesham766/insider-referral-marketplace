@@ -14,15 +14,17 @@ public interface CandidateInterestRepository extends JpaRepository<CandidateInte
     void deleteByUserId(Long userId);
 
     /**
-     * Alerts that may match a new opportunity (spec 4.4): every field the alert sets must match (Backend + Nokia
-     * means backend roles at Nokia); unset fields match anything. Keywords are checked by the caller
+     * Alerts that may match a new opportunity (spec 4.4): every part the alert sets must match (Civil Engineering +
+     * Construction means civil engineering jobs in construction); unset fields match anything. Keywords are checked by the caller
      * (whole words in the title and description). Only active, approved job seekers.
      */
     @Query("""
            select i from CandidateInterest i
-           where (i.roleCategory is null or i.roleCategory = :roleCategory)
+           where (i.fieldId is null or i.fieldId = :fieldId)
+             and (i.specializationId is null or i.specializationId = :specializationId)
+             and (i.industryId is null or i.industryId = :industryId)
              and (i.companyId is null or i.companyId = :companyId)
-             and (i.roleCategory is not null or i.companyId is not null or i.keyword is not null)
+             and (i.fieldId is not null or i.industryId is not null or i.companyId is not null or i.keyword is not null)
              and (i.seniority is null or :seniority is null or i.seniority = :seniority)
              and (i.location is null or i.location = '' or cast(:location as string) is null
                   or lower(cast(:location as string)) like lower(concat('%', i.location, '%')))
@@ -30,5 +32,6 @@ public interface CandidateInterestRepository extends JpaRepository<CandidateInte
                          and u.status = com.insider.referral.user.User.Status.ACTIVE
                          and u.approvalStatus = com.insider.referral.user.User.Approval.APPROVED)
            """)
-    List<CandidateInterest> findMatching(String roleCategory, Long companyId, String seniority, String location);
+    List<CandidateInterest> findMatching(Long fieldId, Long specializationId, Long industryId, Long companyId,
+                                         String seniority, String location);
 }

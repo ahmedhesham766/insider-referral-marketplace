@@ -77,7 +77,7 @@ class AccountReviewIntegrationTest {
         put(ref2, "/api/v1/referrer/profile", Map.of("nickname", "<b>"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_NICKNAME"));
 
-        long opp = body(post(ref, "/api/v1/opportunities", Map.of("title", "SRE", "roleCategory", "DEVOPS",
+        long opp = body(post(ref, "/api/v1/opportunities", Map.of("title", "SRE", "specialization", "devops-and-cloud",
                 "jobLink", "https://careers.initech-review.test/jobs/77", "capacity", 3))).get("id").asLong();
         JsonNode card = body(get(null, "/api/v1/opportunities/" + opp + "/offers")).get(0);
         assertThat(card.get("referrer").get("displayName").asText()).isEqualTo("Ginger Cat");

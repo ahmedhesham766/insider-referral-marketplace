@@ -23,5 +23,7 @@ public class Company {
     @Enumerated(EnumType.STRING)
     private Status status = Status.PENDING;
     private Long createdBy;
+    /** Default industry for this company's posts (set by the admin, or by the first post). */
+    private Long industryId;
     private Instant createdAt;
 }

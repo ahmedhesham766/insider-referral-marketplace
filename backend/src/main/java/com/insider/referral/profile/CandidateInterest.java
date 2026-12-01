@@ -12,7 +12,10 @@ public class CandidateInterest {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private Long userId;
-    private String roleCategory;
+    /** Any of these may be set; all set ones must match. A specialization implies its field. */
+    private Long fieldId;
+    private Long specializationId;
+    private Long industryId;
     private Long companyId;
     private String seniority;
     private String location;

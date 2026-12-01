@@ -2,9 +2,6 @@ import { Component, Injectable, Pipe, PipeTransform, computed, inject, input, si
 import { PublicReferrer, RequestStatus } from '../core/api.models';
 import { I18n, TranslatePipe } from '../core/i18n/i18n.service';
 
-export const ROLE_CATEGORIES = ['SOFTWARE_ENGINEER', 'BACKEND', 'FRONTEND', 'MOBILE', 'DATA', 'DEVOPS', 'QA',
-  'PRODUCT', 'DESIGN', 'MARKETING', 'SALES', 'FINANCE', 'HR', 'OTHER'];
-export const SENIORITIES = ['INTERN', 'JUNIOR', 'MID', 'SENIOR', 'LEAD'];
 
 /** Small toast queue for success / error feedback. */
 @Injectable({ providedIn: 'root' })

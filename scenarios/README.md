@@ -1,7 +1,7 @@
 # End-to-end scenarios
 
 `run_scenarios.py` drives a running backend through the main flows, the way the apps use it, and checks
-each expected result (141 checks). Every run creates new users, so it can run again on the same database.
+each expected result (162 checks). Every run creates new users, so it can run again on the same database.
 
 ```
 python scenarios/run_scenarios.py                 # http://localhost:8090
@@ -26,3 +26,4 @@ any failure.
 | 10 | Two roles | One login holds both roles and switches; unverified referrer can't post; admin can't switch |
 | 11 | Security | 401 without a token; 403 (not 401) for non-admins on admin pages; no access to others' requests; no emails / InstaPay in public data; anonymous LinkedIn hidden; two refreshes at once both work |
 | 12 | Email | Confirmation link (once, wrong link refused); forgot password (same answer for unknown emails); reset signs out every session; old password refused; owner emailed; change password needs the current one |
+| 13 | Any profession | Categories cover engineering, finance, HR, healthcare...; post mechanical, civil, audit and software jobs with industry and skills; the company's industry carries over; filter by specialization, whole field, industry, skill and profession name; filters combine |

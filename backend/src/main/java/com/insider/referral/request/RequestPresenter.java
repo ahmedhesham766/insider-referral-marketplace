@@ -21,8 +21,11 @@ public class RequestPresenter {
     private final CandidateProfileRepository candidates;
     private final ReferrerPresenter referrers;
 
+    private final com.insider.referral.taxonomy.TaxonomyService taxonomy;
+
     public RequestPresenter(OpportunityRepository opportunities, CompanyRepository companies,
-                            CandidateProfileRepository candidates, ReferrerPresenter referrers) {
+                            CandidateProfileRepository candidates, ReferrerPresenter referrers, com.insider.referral.taxonomy.TaxonomyService taxonomy) {
+        this.taxonomy = taxonomy;
         this.opportunities = opportunities;
         this.companies = companies;
         this.candidates = candidates;
@@ -32,7 +35,8 @@ public class RequestPresenter {
     public RequestView present(ReferralRequest r, Actor viewer) {
         Opportunity o = opportunities.findById(r.getOpportunityId()).orElseThrow();
         String companyName = companies.findById(o.getCompanyId()).map(Company::getName).orElse(null);
-        OpportunitySummary opp = new OpportunitySummary(o.getId(), o.getTitle(), companyName, o.getRoleCategory(),
+        var spec = taxonomy.specialization(o.getSpecializationId());
+        OpportunitySummary opp = new OpportunitySummary(o.getId(), o.getTitle(), companyName, spec == null ? null : spec.name(),
                 o.getSeniority(), o.getLocation(), o.getJobLink());
 
         PublicReferrerView referrer = referrers.present(r.getReferrerId());

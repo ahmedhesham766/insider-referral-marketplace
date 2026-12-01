@@ -35,10 +35,16 @@ public class ProfileService {
     private final CandidateCvRepository cvs;
     private final java.time.Clock clock;
 
+    private final com.insider.referral.taxonomy.TaxonomyService taxonomy;
+
+    private static String code(com.insider.referral.taxonomy.TaxonomyService.Label l) { return l == null ? null : l.code(); }
+
     public ProfileService(CandidateProfileRepository candidates, CandidateInterestRepository interests,
                           ReferrerProfileRepository referrers, CompanyRepository companies, FileService files,
                           PointsService points, ReferrerPresenter presenter, SettingsService settings,
-                          CandidateCvRepository cvs, java.time.Clock clock) {
+                          CandidateCvRepository cvs, java.time.Clock clock,
+                          com.insider.referral.taxonomy.TaxonomyService taxonomy) {
+        this.taxonomy = taxonomy;
         this.cvs = cvs;
         this.clock = clock;
         this.candidates = candidates;
@@ -120,7 +126,8 @@ public class ProfileService {
 
     public List<InterestDto> interests(Long userId) {
         return interests.findByUserId(userId).stream()
-                .map(i -> new InterestDto(i.getRoleCategory(), i.getCompanyId(), i.getSeniority(), i.getLocation(), i.getKeyword()))
+                .map(i -> new InterestDto(code(taxonomy.field(i.getFieldId())), code(taxonomy.specialization(i.getSpecializationId())),
+                        code(taxonomy.industry(i.getIndustryId())), i.getCompanyId(), i.getSeniority(), i.getLocation(), i.getKeyword()))
                 .toList();
     }
 
@@ -132,13 +139,21 @@ public class ProfileService {
             if (keyword != null && !keyword.matches("[\\p{L}\\p{N}][\\p{L}\\p{N} .+#/-]{0,39}")) {
                 throw ApiException.badRequest("INVALID_KEYWORD", "Use letters, numbers and . + # / - only");
             }
-            if (d.roleCategory() == null && d.companyId() == null && keyword == null) {
-                throw ApiException.badRequest("INTEREST_EMPTY", "Each alert needs a role, a company or a technology");
+            Long specId = taxonomy.specializationId(d.specialization());
+            Long fieldId = specId != null ? taxonomy.fieldOfSpecialization(specId) : taxonomy.fieldId(d.field());
+            if (specId != null && d.field() != null && !d.field().isBlank() && !fieldId.equals(taxonomy.fieldId(d.field()))) {
+                throw ApiException.badRequest("INVALID_SPECIALIZATION", "That specialization belongs to another field");
+            }
+            Long industryId = taxonomy.industryId(d.industry());
+            if (fieldId == null && industryId == null && d.companyId() == null && keyword == null) {
+                throw ApiException.badRequest("INTEREST_EMPTY", "Each alert needs a profession, an industry, a company or a keyword");
             }
             if (d.companyId() != null && !companies.existsById(d.companyId())) throw ApiException.notFound("Company");
             CandidateInterest i = new CandidateInterest();
             i.setUserId(userId);
-            i.setRoleCategory(d.roleCategory());
+            i.setFieldId(fieldId);
+            i.setSpecializationId(specId);
+            i.setIndustryId(industryId);
             i.setCompanyId(d.companyId());
             i.setSeniority(d.seniority());
             i.setLocation(d.location());

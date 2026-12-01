@@ -29,12 +29,18 @@ public class OpportunityController {
     @GetMapping("/opportunities")
     public Page<OpportunityDto> search(@RequestParam(required = false) String q,
                                        @RequestParam(required = false) Long companyId,
-                                       @RequestParam(required = false) String roleCategory,
+                                       @RequestParam(required = false) String field,
+                                       @RequestParam(required = false) String specialization,
+                                       @RequestParam(required = false) String industry,
+                                       @RequestParam(required = false) String skill,
                                        @RequestParam(required = false) String seniority,
+                                       @RequestParam(required = false) String workMode,
+                                       @RequestParam(required = false) String employmentType,
                                        @RequestParam(required = false) String location,
                                        @RequestParam(defaultValue = "0") int page,
                                        @RequestParam(defaultValue = "20") int size) {
-        return service.search(q, companyId, roleCategory, seniority, location, page, size);
+        return service.search(new OpportunityService.Filters(q, companyId, field, specialization, industry, skill, seniority,
+                workMode, employmentType, location), page, size);
     }
 
     @GetMapping("/opportunities/{id}")
