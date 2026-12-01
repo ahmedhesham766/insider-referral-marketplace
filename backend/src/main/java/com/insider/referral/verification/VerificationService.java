@@ -32,7 +32,8 @@ import com.insider.referral.user.UserRepository;
  */
 @Service
 public class VerificationService {
-    public record StartVerification(String companyName, String roleTitle) {}
+    /** {@code companyId}: a company picked from the search; otherwise {@code companyName} (found ignoring case, or added). */
+    public record StartVerification(Long companyId, String companyName, String roleTitle) {}
 
     public record VerificationDto(Long id, VerificationRequest.Status status, String otp, String platformLinkedinUrl,
                                   String linkedinUrl, String companyName, String roleTitle, Instant expiresAt,
@@ -41,7 +42,9 @@ public class VerificationService {
     /** What the admin queue shows. */
     public record AdminVerificationDto(Long id, Long userId, String fullName, String email, String otp,
                                        String linkedinUrl, String companyName, String roleTitle,
-                                       Instant expiresAt, boolean expired, Instant createdAt) {}
+                                       Instant expiresAt, boolean expired, Instant createdAt,
+                                       /** The company was added by this person and isn't approved yet. */
+                                       boolean newCompany) {}
 
     private final VerificationRequestRepository repo;
     private final ReferrerProfileRepository referrers;
@@ -77,7 +80,8 @@ public class VerificationService {
         rateLimiter.check("verify-otp:" + userId, 5, Duration.ofHours(1));
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
         ReferrerProfile p = referrers.findById(userId).orElseThrow(() -> ApiException.notFound("Referrer profile"));
-        Company company = companyService.findOrCreate(body.companyName());
+        Company company = body.companyId() != null ? companyService.get(body.companyId())
+                : companyService.findOrCreate(body.companyName(), userId);
 
         Instant now = Instant.now(clock);
         for (VerificationRequest old : repo.findByUserIdAndStatus(userId, VerificationRequest.Status.PENDING)) {
@@ -120,6 +124,9 @@ public class VerificationService {
         decide(v, adminId, VerificationRequest.Status.APPROVED, null);
         ReferrerProfile p = referrers.findById(v.getUserId()).orElseThrow();
         p.setVerificationStatus(ReferrerProfile.VerificationStatus.VERIFIED);
+        // the admin checked the LinkedIn profile shows this company: a newly added company is approved with it
+        companies.findById(v.getCompanyId()).filter(c -> c.getStatus() == Company.Status.PENDING)
+                .ifPresent(c -> c.setStatus(Company.Status.APPROVED));
         // the admin just checked the LinkedIn profile, name and company: that is the account review too
         users.findById(v.getUserId()).ifPresent(u -> {
             if (u.getApprovalStatus() != com.insider.referral.user.User.Approval.APPROVED) {
@@ -178,6 +185,7 @@ public class VerificationService {
         String name = referrers.findById(v.getUserId()).map(ReferrerProfile::getFullName).orElse(null);
         return new AdminVerificationDto(v.getId(), v.getUserId(), name, u.getEmail(), v.getOtp(),
                 "https://www." + v.getLinkedinUrl(), companyName(v.getCompanyId()), v.getRoleTitle(),
-                v.getExpiresAt(), v.getExpiresAt().isBefore(Instant.now(clock)), v.getCreatedAt());
+                v.getExpiresAt(), v.getExpiresAt().isBefore(Instant.now(clock)), v.getCreatedAt(),
+                companies.findById(v.getCompanyId()).map(c -> c.getStatus() == Company.Status.PENDING).orElse(false));
     }
 }

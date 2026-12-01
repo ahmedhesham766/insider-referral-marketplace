@@ -66,7 +66,9 @@ export interface PayoutPreview {
 
 export interface FileInfo { id: number; purpose: FilePurpose; originalName: string; mime: string; size: number; }
 export interface DownloadUrl { url: string; expiresAt: string; }
-export interface Company { id: number; name: string; }
+/** {@code approved}: false while our team hasn't checked a company someone added. */
+export interface Company { id: number; name: string; approved: boolean; }
+export interface AdminCompany { id: number; name: string; status: 'PENDING' | 'APPROVED'; createdAt: string; referrers: number; opportunities: number; }
 
 export interface Verification {
   id: number; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUPERSEDED'; otp?: string; platformLinkedinUrl: string;
@@ -75,8 +77,7 @@ export interface Verification {
 }
 export interface AdminVerification {
   id: number; userId: number; fullName: string; email: string; otp: string; linkedinUrl: string; companyName: string;
-  roleTitle: string; expiresAt: string; expired: boolean; createdAt: string;
-}
+  roleTitle: string; expiresAt: string; expired: boolean; createdAt: string; newCompany?: boolean; }
 
 export interface CreateOpportunity {
   title: string; jobLink?: string; jobExternalId?: string; roleCategory: string; seniority?: string; location?: string;

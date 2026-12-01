@@ -43,6 +43,7 @@ export const routes: Routes = [
       { path: 'reports', loadComponent: () => import('./features/admin/admin-reports.component').then(m => m.AdminReportsComponent) },
       { path: 'reports/:id', loadComponent: () => import('./features/admin/admin-report-case.component').then(m => m.AdminReportCaseComponent) },
       { path: 'users', loadComponent: () => import('./features/admin/admin-users.component').then(m => m.AdminUsersComponent) },
+      { path: 'companies', loadComponent: () => import('./features/admin/admin-companies.component').then(m => m.AdminCompaniesComponent) },
       { path: 'blacklist', loadComponent: () => import('./features/admin/admin-users.component').then(m => m.AdminBlacklistComponent) },
       { path: 'users/:id', loadComponent: () => import('./features/admin/admin-users.component').then(m => m.AdminUserComponent) },
     ],

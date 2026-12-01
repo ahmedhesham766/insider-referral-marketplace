@@ -246,9 +246,40 @@ paths:
       tags: [opportunities]
       operationId: searchCompanies
       security: []
+      description: >
+        With q, up to 10 companies whose name contains q, ignoring case ("nokia" finds "Nokia"), names starting with q first,
+        including ones still waiting for approval. Without q, every approved company (for filters).
       parameters: [ { name: q, in: query, schema: { type: string } } ]
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Company' } } } } }
+
+  /api/v1/admin/companies:
+    get:
+      tags: [admin]
+      operationId: adminCompanies
+      description: Companies, waiting ones first, with how many referrers and opportunities use each.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [PENDING, APPROVED] } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AdminCompany' } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/v1/admin/companies/{id}:
+    put:
+      tags: [admin]
+      operationId: adminRenameCompany
+      parameters: [ { name: id, in: path, required: true, schema: { type: integer, format: int64 } } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 120 } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCompany' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/admin/companies/{id}/approve:
+    post:
+      tags: [admin]
+      operationId: adminApproveCompany
+      parameters: [ { name: id, in: path, required: true, schema: { type: integer, format: int64 } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCompany' } } } }
 
   /api/v1/referrer/verification:
     get:
@@ -934,12 +965,25 @@ components:
       properties: { url: { type: string }, expiresAt: { type: string, format: date-time } }
     Company:
       type: object
-      properties: { id: { type: integer, format: int64 }, name: { type: string } }
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        approved: { type: boolean, description: false while our team hasn't checked a company someone added }
+    AdminCompany:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        status: { type: string, enum: [PENDING, APPROVED] }
+        createdAt: { type: string, format: date-time }
+        referrers: { type: integer, format: int64 }
+        opportunities: { type: integer, format: int64 }
 
     StartVerification:
       type: object
-      required: [companyName, roleTitle]
-      properties: { companyName: { type: string }, roleTitle: { type: string } }
+      required: [roleTitle]
+      description: Give companyId (picked from the search) or companyName (matched ignoring case; added as a new, waiting company if none matches).
+      properties: { companyId: { type: integer, format: int64 }, companyName: { type: string, maxLength: 120 }, roleTitle: { type: string } }
     Verification:
       type: object
       properties:
@@ -964,6 +1008,7 @@ components:
         otp: { type: string }
         linkedinUrl: { type: string }
         companyName: { type: string }
+        newCompany: { type: boolean, description: The company is waiting for approval; approving this check approves it too }
         roleTitle: { type: string }
         expiresAt: { type: string, format: date-time }
         expired: { type: boolean }

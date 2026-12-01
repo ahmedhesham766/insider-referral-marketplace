@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 public interface OpportunityRepository extends JpaRepository<Opportunity, Long> {
+    long countByCompanyId(Long companyId);
+
 
     /** Dedup lookup (spec 4.1): same company + same job link or job id, still open. */
     @Query("""

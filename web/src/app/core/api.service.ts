@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
-  Approval, AccountRejectReason, Cv, AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
+  AdminCompany, Approval, AccountRejectReason, Cv, AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
   FileInfo, FilePurpose, HistoryEntry, Interest, Me, MyOffer, OfferCard, Opportunity, Page, PayoutPreview,
   PointsBalance, ReferrerProfile, RegisterRequest, GoogleAuthRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
   Verification, ChatMessage, ChatSummary, ReadReceipt, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
@@ -67,8 +67,9 @@ export class Api {
 
   // verification
   currentVerification() { return this.http.get<Verification>(`${B}/referrer/verification`); }
-  startVerification(companyName: string, roleTitle: string) {
-    return this.http.post<Verification>(`${B}/referrer/verification`, { companyName, roleTitle });
+  /** companyId: a company picked from the search; otherwise companyName (matched ignoring case, or added). */
+  startVerification(body: { companyId?: number; companyName?: string; roleTitle: string }) {
+    return this.http.post<Verification>(`${B}/referrer/verification`, body);
   }
 
   // opportunities
@@ -178,6 +179,11 @@ export class Api {
   adminBlock(id: number, reason: string) { return this.http.post<AdminUser>(`${B}/admin/users/${id}/block`, { reason }); }
   adminUnblock(id: number) { return this.http.post<AdminUser>(`${B}/admin/users/${id}/unblock`, {}); }
   adminBlacklist() { return this.http.get<BlacklistEntry[]>(`${B}/admin/blacklist`); }
+  adminCompanies(status?: 'PENDING' | 'APPROVED', q?: string) {
+    return this.http.get<AdminCompany[]>(`${B}/admin/companies`, { params: params({ status, q }) });
+  }
+  adminApproveCompany(id: number) { return this.http.post<AdminCompany>(`${B}/admin/companies/${id}/approve`, {}); }
+  adminRenameCompany(id: number, name: string) { return this.http.put<AdminCompany>(`${B}/admin/companies/${id}`, { name }); }
   adminStats() { return this.http.get<AdminStats>(`${B}/admin/stats`); }
   updateSettings(values: Record<string, string>) { return this.http.put<Record<string, string>>(`${B}/admin/settings`, values); }
 }
