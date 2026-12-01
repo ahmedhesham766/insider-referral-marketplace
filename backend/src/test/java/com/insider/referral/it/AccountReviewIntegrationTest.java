@@ -134,6 +134,8 @@ class AccountReviewIntegrationTest {
 
         // a person can't review themselves via these endpoints, and admins aren't reviewed
         post(cand, "/api/v1/admin/users/" + candId + "/approve", Map.of()).andExpect(status().isForbidden());
+        // 403 with a body, not 401 (a 401 makes the web app sign the user out)
+        get(cand, "/api/v1/admin/users").andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     // ------------------------------------------------------------------ helpers

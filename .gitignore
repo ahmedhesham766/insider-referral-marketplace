@@ -10,3 +10,7 @@ web/.angular/
 web/dist/
 web/node_modules/
 secrets/
+
+# scenario run output
+scenarios/last_results.json
+scenarios/last_run.txt
