@@ -15,7 +15,6 @@ import jakarta.persistence.LockModeType;
 
 public interface ReferralRequestRepository extends JpaRepository<ReferralRequest, Long> {
 
-    boolean existsByCvFileIdAndReferrerId(Long cvFileId, Long referrerId);
 
     /** File is a chat attachment or proof on a request where the user is a party. */
     @Query(value = """

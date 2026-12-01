@@ -149,7 +149,7 @@ class ReferralRequestServiceTest {
     // ---------------------------------------------------------------- create
 
     @Test
-    void createChargesPointUsesDefaultCvAndSets72hExpiry() {
+    void createChargesPointUsesFirstCvLinkAndSets72hExpiry() {
         ReferralRequest r = service.create(CANDIDATE, createBody());
 
         assertThat(r.getStatus()).isEqualTo(RequestStatus.REQUESTED);

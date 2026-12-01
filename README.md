@@ -156,7 +156,7 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 Every `[CONFIG]` value from the spec is a runtime setting (`SettingKey`), editable by admins at
 `GET/PUT /api/v1/admin/settings`, e.g. `points.daily`, `points.requestCost`,
 `request.responseTimeoutHours`, `request.acceptedTimeoutDays`, `request.allowReRequestAfterRejection`,
-`request.clearIncludesAccepted`, `request.interviewConfirmDays`, `cv.maxBytes`,
+`request.clearIncludesAccepted`, `request.interviewConfirmDays`, `proof.maxBytes`,
 `verification.otpTtlHours`, `verification.platformLinkedinUrl`, `offer.defaultPrice`,
 `payment.commissionDirectPct`, `payment.commissionPlatformPct`, …
 

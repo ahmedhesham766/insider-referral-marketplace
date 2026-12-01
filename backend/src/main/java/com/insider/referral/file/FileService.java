@@ -46,10 +46,6 @@ public class FileService {
         String mime = sniffMime(file);
         long max;
         switch (purpose) {
-            case CV -> {
-                if (!mime.equals("application/pdf")) throw ApiException.badRequest("CV_MUST_BE_PDF", "CV must be a PDF");
-                max = settings.getLong(SettingKey.CV_MAX_BYTES);
-            }
             case PHOTO -> {
                 if (!mime.startsWith("image/")) throw ApiException.badRequest("PHOTO_MUST_BE_IMAGE", "Photo must be an image");
                 max = settings.getLong(SettingKey.PROOF_MAX_BYTES);
@@ -100,7 +96,6 @@ public class FileService {
         boolean allowed = me.isAdmin()
                 || f.getOwnerId().equals(me.id())
                 || f.getPurpose() == StoredFile.Purpose.PHOTO
-                || requests.existsByCvFileIdAndReferrerId(fileId, me.id())
                 // chat attachments and proofs: both parties of that request
                 || requests.isSharedWithParty(fileId, me.id());
         if (!allowed) throw ApiException.forbidden("No access to this file");

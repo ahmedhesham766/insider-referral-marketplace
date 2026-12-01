@@ -16,7 +16,6 @@ import com.insider.referral.common.ApiException;
 import com.insider.referral.common.AuditService;
 import com.insider.referral.common.RateLimiter;
 import com.insider.referral.file.FileService;
-import com.insider.referral.file.StoredFile;
 import com.insider.referral.notification.NotificationService;
 import com.insider.referral.notification.NotificationType;
 import com.insider.referral.request.ActorType;
@@ -110,8 +109,7 @@ public class ReportService {
         List<Long> fileIds = attachments == null ? List.of() : attachments;
         if (fileIds.size() > 10) throw ApiException.badRequest("TOO_MANY_FILES", "At most 10 attachments");
         for (Long id : fileIds) {
-            StoredFile f = files.requireOwnedAny(id, actor.userId());
-            if (f.getPurpose() == StoredFile.Purpose.CV) throw ApiException.badRequest("UNSUPPORTED_FILE", "Attach screenshots or PDFs");
+            files.requireOwnedAny(id, actor.userId());   // only your own files
         }
         Report rep = new Report();
         rep.setRequestId(r.getId());

@@ -4,10 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -18,7 +16,6 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -184,12 +181,6 @@ class DualRoleIntegrationTest {
     private static String refreshCookie(MockHttpServletResponse res) {
         String h = res.getHeader("Set-Cookie");
         return h.substring("ir_refresh=".length(), h.indexOf(';'));
-    }
-
-    private long upload(String token) throws Exception {
-        MockMultipartFile file = new MockMultipartFile("file", "cv.pdf", "application/pdf", "%PDF-1.4 test".getBytes(StandardCharsets.US_ASCII));
-        return body(mvc.perform(multipart("/api/v1/files").file(file).param("purpose", "CV")
-                .header("Authorization", "Bearer " + token)).andExpect(status().isCreated())).get("id").asLong();
     }
 
     private String token(ResultActions r) throws Exception {

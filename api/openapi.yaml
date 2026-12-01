@@ -220,7 +220,9 @@ paths:
     post:
       tags: [files]
       operationId: uploadFile
-      description: CV must be a PDF (max size is the cv.maxBytes setting). Content is sniffed server-side.
+      description: >
+        Photos, payment/commission proofs, chat and report attachments (images or PDF, max size is the proof.maxBytes
+        setting). CVs are never uploaded; they are links. Content is sniffed server-side.
       parameters:
         - { name: purpose, in: query, required: true, schema: { $ref: '#/components/schemas/FilePurpose' } }
       requestBody:
@@ -809,7 +811,7 @@ components:
     DisplayMode: { type: string, enum: [PUBLIC, ANONYMOUS] }
     PayoutMode: { type: string, enum: [DIRECT, PLATFORM] }
     VerificationStatus: { type: string, enum: [UNVERIFIED, PENDING_VERIFICATION, VERIFIED, VERIFICATION_REJECTED] }
-    FilePurpose: { type: string, enum: [CV, PHOTO, PROOF, CHAT_ATTACHMENT, REPORT_ATTACHMENT] }
+    FilePurpose: { type: string, enum: [PHOTO, PROOF, CHAT_ATTACHMENT, REPORT_ATTACHMENT] }
     OfferStatus: { type: string, enum: [OPEN, FULL, CLEARED, DELETED] }
 
     RegisterRequest:

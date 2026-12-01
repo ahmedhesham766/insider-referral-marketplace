@@ -5,7 +5,6 @@ package com.insider.referral.settings;
  * at runtime through /admin/settings (stored in the settings table).
  */
 public enum SettingKey {
-    CV_MAX_BYTES("cv.maxBytes", "5242880"),
     PROOF_MAX_BYTES("proof.maxBytes", "10485760"),
     PLATFORM_LINKEDIN_URL("verification.platformLinkedinUrl", "https://www.linkedin.com/company/insider-referral"),
     VERIFICATION_OTP_TTL_HOURS("verification.otpTtlHours", "48"),

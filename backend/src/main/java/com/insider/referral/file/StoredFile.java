@@ -11,7 +11,7 @@ import lombok.Setter;
 @Table(name = "files")
 @Getter @Setter @NoArgsConstructor
 public class StoredFile {
-    public enum Purpose { CV, PHOTO, PROOF, CHAT_ATTACHMENT, REPORT_ATTACHMENT }
+    public enum Purpose { PHOTO, PROOF, CHAT_ATTACHMENT, REPORT_ATTACHMENT }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

@@ -9,7 +9,7 @@ export type ActorType = 'CANDIDATE' | 'REFERRER' | 'ADMIN' | 'SYSTEM';
 export type DisplayMode = 'PUBLIC' | 'ANONYMOUS';
 export type PayoutMode = 'DIRECT' | 'PLATFORM';
 export type VerificationStatus = 'UNVERIFIED' | 'PENDING_VERIFICATION' | 'VERIFIED' | 'VERIFICATION_REJECTED';
-export type FilePurpose = 'CV' | 'PHOTO' | 'PROOF' | 'CHAT_ATTACHMENT' | 'REPORT_ATTACHMENT';
+export type FilePurpose = 'PHOTO' | 'PROOF' | 'CHAT_ATTACHMENT' | 'REPORT_ATTACHMENT';
 export type OfferStatus = 'OPEN' | 'FULL' | 'CLEARED' | 'DELETED';
 
 export const TERMINAL_STATUSES: RequestStatus[] =
