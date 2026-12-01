@@ -37,6 +37,13 @@ export class Api {
   me() { return this.http.get<Me>(`${B}/me`); }
   /** After fixing a profile that wasn't approved: back to the admin's queue. */
   reviewAgain() { return this.http.post<Me>(`${B}/me/review-again`, {}); }
+  forgotPassword(email: string) { return this.http.post<void>(`${B}/auth/password/forgot`, { email }); }
+  resetPassword(token: string, newPassword: string) { return this.http.post<void>(`${B}/auth/password/reset`, { token, newPassword }); }
+  verifyEmail(token: string) { return this.http.post<void>(`${B}/auth/email/verify`, { token }); }
+  resendVerification() { return this.http.post<void>(`${B}/me/email/verification`, {}); }
+  changePassword(currentPassword: string | null, newPassword: string) {
+    return this.http.post<void>(`${B}/me/password`, { currentPassword, newPassword });
+  }
   nicknameSuggestions() { return this.http.get<string[]>(`${B}/referrer/nickname-suggestions`); }
 
   // profiles

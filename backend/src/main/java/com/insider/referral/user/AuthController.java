@@ -23,13 +23,15 @@ public class AuthController {
     private static final String COOKIE_PATH = "/api/v1/auth";
 
     private final AuthService auth;
+    private final AccountEmailService accountEmails;
     private final boolean secureCookie;
     private final java.time.Duration refreshTtl;
 
-    public AuthController(AuthService auth,
+    public AuthController(AuthService auth, AccountEmailService accountEmails,
                           @org.springframework.beans.factory.annotation.Value("${app.cookie.secure:false}") boolean secureCookie,
                           @org.springframework.beans.factory.annotation.Value("${app.jwt.refresh-ttl}") java.time.Duration refreshTtl) {
         this.auth = auth;
+        this.accountEmails = accountEmails;
         this.secureCookie = secureCookie;
         this.refreshTtl = refreshTtl;
     }
@@ -94,6 +96,40 @@ public class AuthController {
     @GetMapping("/me")
     public MeResponse me(@AuthenticationPrincipal AuthPrincipal me) {
         return auth.me(me.id(), me.role());
+    }
+
+    // ---- password reset and email confirmation (links sent by email)
+
+    /** Always 204, whether or not the email has an account. */
+    @PostMapping("/auth/password/forgot")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void forgotPassword(@Valid @RequestBody ForgotPasswordRequest body, HttpServletRequest req) {
+        accountEmails.forgotPassword(body.email(), req.getRemoteAddr());
+    }
+
+    @PostMapping("/auth/password/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest body) {
+        accountEmails.resetPassword(body.token(), body.newPassword());
+    }
+
+    /** No sign-in needed: the link may open in another browser or on the phone. */
+    @PostMapping("/auth/email/verify")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifyEmail(@Valid @RequestBody VerifyEmailRequest body) {
+        accountEmails.verify(body.token());
+    }
+
+    @PostMapping("/me/email/verification")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resendVerification(@AuthenticationPrincipal AuthPrincipal me) {
+        accountEmails.resendVerification(me.id());
+    }
+
+    @PostMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal AuthPrincipal me, @Valid @RequestBody ChangePasswordRequest body) {
+        accountEmails.changePassword(me.id(), body.currentPassword(), body.newPassword());
     }
 
     /** "I fixed my profile, please review my account again." */

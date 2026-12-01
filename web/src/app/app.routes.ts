@@ -5,6 +5,11 @@ export const routes: Routes = [
   { path: '', loadComponent: () => import('./features/common/landing.component').then(m => m.LandingComponent) },
   { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./features/auth/login.component').then(m => m.LoginComponent) },
   { path: 'register', canActivate: [guestGuard], loadComponent: () => import('./features/auth/register.component').then(m => m.RegisterComponent) },
+  // links from emails: open whether signed in or not
+  { path: 'forgot-password', loadComponent: () => import('./features/auth/account-email.components').then(m => m.ForgotPasswordComponent) },
+  { path: 'reset-password', loadComponent: () => import('./features/auth/account-email.components').then(m => m.ResetPasswordComponent) },
+  { path: 'verify-email', loadComponent: () => import('./features/auth/account-email.components').then(m => m.VerifyEmailComponent) },
+  { path: 'account/password', canActivate: [authGuard], loadComponent: () => import('./features/auth/account-email.components').then(m => m.ChangePasswordComponent) },
 
   { path: 'opportunities', loadComponent: () => import('./features/opportunities/opportunity-list.component').then(m => m.OpportunityListComponent) },
   { path: 'opportunities/:id', loadComponent: () => import('./features/opportunities/opportunity-detail.component').then(m => m.OpportunityDetailComponent) },

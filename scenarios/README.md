@@ -1,14 +1,14 @@
 # End-to-end scenarios
 
 `run_scenarios.py` drives a running backend through the main flows, the way the apps use it, and checks
-each expected result (122 checks). Every run creates new users, so it can run again on the same database.
+each expected result (141 checks). Every run creates new users, so it can run again on the same database.
 
 ```
 python scenarios/run_scenarios.py                 # http://localhost:8090
 python scenarios/run_scenarios.py https://staging.example.com
 ```
 
-It needs the seeded admin (`admin@local.test` / `admin12345`) and accounts that need review (the default; not
+It needs the dev server (it reads emails from `/dev-mail`), the seeded admin (`admin@local.test` / `admin12345`) and accounts that need review (the default; not
 `app.accounts.auto-approve=true`). It prints PASS/FAIL per check, saves `last_results.json`, and exits 1 on
 any failure.
 
@@ -25,3 +25,4 @@ any failure.
 | 9 | Reports and blocking | Not before accept; admin and the reported person notified; block cuts access, login and sign-up; unblock and notify |
 | 10 | Two roles | One login holds both roles and switches; unverified referrer can't post; admin can't switch |
 | 11 | Security | 401 without a token; 403 (not 401) for non-admins on admin pages; no access to others' requests; no emails / InstaPay in public data; anonymous LinkedIn hidden; two refreshes at once both work |
+| 12 | Email | Confirmation link (once, wrong link refused); forgot password (same answer for unknown emails); reset signs out every session; old password refused; owner emailed; change password needs the current one |

@@ -16,10 +16,12 @@ public class SessionCleanup {
     private static final Logger log = LoggerFactory.getLogger(SessionCleanup.class);
 
     private final RefreshTokenRepository tokens;
+    private final AccountEmailService accountEmails;
     private final Clock clock;
 
-    public SessionCleanup(RefreshTokenRepository tokens, Clock clock) {
+    public SessionCleanup(RefreshTokenRepository tokens, AccountEmailService accountEmails, Clock clock) {
         this.tokens = tokens;
+        this.accountEmails = accountEmails;
         this.clock = clock;
     }
 
@@ -29,6 +31,7 @@ public class SessionCleanup {
         Instant now = Instant.now(clock);
         int n = tokens.purge(now, now.minus(Duration.ofDays(7)));
         if (n > 0) log.info("Removed {} old sessions", n);
+        accountEmails.purge();                          // expired email links
         return n;
     }
 }

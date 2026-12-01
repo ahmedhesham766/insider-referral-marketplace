@@ -6,7 +6,7 @@ End-to-end scenarios against a running backend (default http://localhost:8090), 
 Every run uses fresh, unique users, so it can run again on the same database. Prints PASS/FAIL per check and a
 summary; exits 1 if anything failed. Needs the seeded admin (admin@local.test / admin12345, see README).
 """
-import json, sys, time, uuid, traceback, urllib.request, urllib.error
+import json, sys, time, uuid, traceback, urllib.request, urllib.error, urllib.parse
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8090").rstrip("/") + "/api/v1"
 RUN = uuid.uuid4().hex[:6]
@@ -62,6 +62,21 @@ def check(name, ok, detail=""):
 def expect(name, r, status, code=None):
     ok = r.status == status and (code is None or r.code == code)
     return check(name, ok, f"got {r.status} {r.raw[:200]}")
+
+
+def dev_mails(to):
+    """Emails the dev server would have sent to that address, newest first (GET /dev-mail; dev server only)."""
+    with urllib.request.urlopen(BASE.replace("/api/v1", "") + "/dev-mail?to=" + urllib.parse.quote(to), timeout=10) as r:
+        return json.loads(r.read().decode())
+
+
+def dev_mail_token(to, subject):
+    """The token from the link in the newest email with that subject."""
+    import re
+    for m in dev_mails(to):
+        if m["subject"] == subject:
+            return re.search(r"token=([A-Za-z0-9_-]+)", m["text"]).group(1)
+    return None
 
 
 def notifs(token): return get("/notifications", token).json or []
@@ -360,11 +375,41 @@ def s11(admin, ctx):
     expect("wrong password", post("/auth/login", None, {"email": c["email"], "password": "nope-nope"}), 401, "BAD_CREDENTIALS")
 
 
+@scenario("12. Email: confirm the address, forgot / reset / change password")
+def s12(admin, ctx):
+    u = register("Dina Emad", "CANDIDATE")
+    me = get("/me", u["token"]).json
+    check("a new sign-up starts with an unconfirmed email", me["emailVerified"] is False and me["hasPassword"] is True, me)
+    link = dev_mail_token(u["email"], "Confirm your email")
+    check("a confirmation email with a link was sent", link is not None)
+    expect("a wrong link is refused", post("/auth/email/verify", None, {"token": "wrong"}), 400, "INVALID_TOKEN")
+    expect("the link confirms the email (no sign-in needed)", post("/auth/email/verify", None, {"token": link}), 204)
+    check("the email now shows as confirmed", get("/me", u["token"])["emailVerified"] is True)
+    expect("the same link can't be used twice", post("/auth/email/verify", None, {"token": link}), 400, "INVALID_TOKEN")
+
+    expect("forgot password for an unknown email answers the same", post("/auth/password/forgot", None, {"email": f"ghost.{RUN}@scenario.test"}), 204)
+    check("and sends nothing", dev_mail_token(f"ghost.{RUN}@scenario.test", "Reset your password") is None)
+    old_refresh = post("/auth/login", None, {"email": u["email"], "password": "password123"})["refreshToken"]
+    expect("forgot password (email typed in capitals)", post("/auth/password/forgot", None, {"email": u["email"].upper()}), 204)
+    reset = dev_mail_token(u["email"], "Reset your password")
+    check("a reset email with a link was sent", reset is not None)
+    expect("a too-short new password is refused", post("/auth/password/reset", None, {"token": reset, "newPassword": "short"}), 400)
+    expect("the link sets a new password", post("/auth/password/reset", None, {"token": reset, "newPassword": "new-secret-99"}), 204)
+    expect("the old password no longer works", post("/auth/login", None, {"email": u["email"], "password": "password123"}), 401)
+    expect("the new password works", post("/auth/login", None, {"email": u["email"], "password": "new-secret-99"}), 200)
+    expect("every old session was signed out", post("/auth/refresh", None, {"refreshToken": old_refresh}), 401)
+    check("the owner is emailed that the password changed", any(m["subject"] == "Your password was changed" for m in dev_mails(u["email"])))
+    t = login(u["email"], "new-secret-99")
+    expect("change password needs the right current one", post("/me/password", t, {"currentPassword": "nope-nope", "newPassword": "third-pass-1"}), 400, "WRONG_PASSWORD")
+    expect("change password", post("/me/password", t, {"currentPassword": "new-secret-99", "newPassword": "third-pass-1"}), 204)
+    expect("log in with the changed password", post("/auth/login", None, {"email": u["email"], "password": "third-pass-1"}), 200)
+
+
 def main():
     print(f"Scenarios against {BASE}  (run {RUN})")
     admin = login(*ADMIN)
     ctx = {}
-    for s in [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11]:
+    for s in [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12]:
         s(admin, ctx)
     failed = [r for r in results if not r[2]]
     print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")

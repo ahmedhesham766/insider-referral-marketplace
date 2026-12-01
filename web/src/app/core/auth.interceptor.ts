@@ -3,7 +3,8 @@ import { inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
-const PUBLIC = ['/api/v1/auth/login', '/api/v1/auth/register', '/api/v1/auth/refresh', '/api/v1/auth/logout'];
+const PUBLIC = ['/api/v1/auth/login', '/api/v1/auth/register', '/api/v1/auth/refresh', '/api/v1/auth/logout',
+  '/api/v1/auth/password/', '/api/v1/auth/email/verify'];
 
 function withToken(req: HttpRequest<unknown>, token: string | null) {
   return token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;

@@ -16,6 +16,7 @@ import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
         @if (error()) { <div class="notice bad">{{ error() }}</div> }
         <label>{{ 'auth.email' | t }} <input type="email" formControlName="email" autocomplete="email" dir="ltr"></label>
         <label>{{ 'auth.password' | t }} <input type="password" formControlName="password" autocomplete="current-password"></label>
+        <p class="small" style="margin:-.35rem 0 0;text-align:end"><a routerLink="/forgot-password">{{ 'pw.forgotLink' | t }}</a></p>
         <button type="submit" [disabled]="busy()">{{ 'nav.login' | t }}</button>
         <app-google-button (credential)="google($event)" />
         <p class="muted small">{{ 'auth.noAccount' | t }} <a routerLink="/register">{{ 'nav.register' | t }}</a></p>

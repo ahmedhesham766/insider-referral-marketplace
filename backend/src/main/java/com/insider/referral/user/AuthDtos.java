@@ -40,10 +40,21 @@ public final class AuthDtos {
     /** {@code role} is the role this session acts as; {@code roles} every role the user holds. */
     /** {@code approvalStatus}: the admin review of the account; reason and note are shown when rejected. */
     public record MeResponse(Long id, Role role, java.util.List<Role> roles, String email,
-                             String linkedinUrl, User.Approval approvalStatus, String approvalReason, String approvalNote) {
+                             String linkedinUrl, User.Approval approvalStatus, String approvalReason, String approvalNote,
+                             boolean emailVerified, boolean hasPassword) {
         public static MeResponse of(User u, Role role, java.util.List<Role> roles) {
             return new MeResponse(u.getId(), role, roles, u.getEmail(),
-                    u.getLinkedinUrl(), u.getApprovalStatus(), u.getApprovalReason(), u.getApprovalNote());
+                    u.getLinkedinUrl(), u.getApprovalStatus(), u.getApprovalReason(), u.getApprovalNote(),
+                    u.isEmailVerified(), u.getPasswordHash() != null);
         }
     }
+
+    public record ForgotPasswordRequest(@NotBlank @Size(max = 255) String email) {}
+
+    public record ResetPasswordRequest(@NotBlank String token, @NotBlank @Size(min = 8, max = 100) String newPassword) {}
+
+    public record VerifyEmailRequest(@NotBlank String token) {}
+
+    /** currentPassword: not needed when the account has none yet (created with Google). */
+    public record ChangePasswordRequest(String currentPassword, @NotBlank @Size(min = 8, max = 100) String newPassword) {}
 }

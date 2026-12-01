@@ -39,6 +39,7 @@ public class AuthService {
     private final Clock clock;
     private final Duration refreshTtl;
     private final com.insider.referral.notification.NotificationService notifications;
+    private final AccountEmailService accountEmails;
     /** Development / tests: new accounts are approved right away instead of waiting for an admin. */
     @Value("${app.accounts.auto-approve:false}")
     private boolean autoApprove;
@@ -48,8 +49,10 @@ public class AuthService {
                        ReferrerProfileRepository referrers, PasswordEncoder encoder, JwtService jwt,
                        SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google, Clock clock,
                        @Value("${app.jwt.refresh-ttl}") Duration refreshTtl,
-                       com.insider.referral.notification.NotificationService notifications) {
+                       com.insider.referral.notification.NotificationService notifications,
+                       AccountEmailService accountEmails) {
         this.notifications = notifications;
+        this.accountEmails = accountEmails;
         this.users = users;
         this.blacklist = blacklist;
         this.refreshTokens = refreshTokens;
@@ -68,6 +71,7 @@ public class AuthService {
     public TokenResponse register(RegisterRequest r) {
         User u = createUser(r.role(), r.email(), encoder.encode(r.password()), null, r.fullName(),
                 r.linkedinUrl(), Boolean.TRUE.equals(r.bothRoles()));
+        accountEmails.sendVerification(u);
         return issueTokens(u);
     }
 
@@ -85,6 +89,7 @@ public class AuthService {
             User u = existing.get();
             requireActive(u);
             if (u.getGoogleSub() == null) u.setGoogleSub(g.subject());
+            u.setEmailVerified(true);                 // Google confirmed this address
             return issueTokens(u);
         }
         if (r.role() == null || isBlank(r.fullName()) || isBlank(r.linkedinUrl())) {
@@ -118,6 +123,7 @@ public class AuthService {
         u.setPasswordHash(passwordHash);
         u.setGoogleSub(googleSub);
         u.setLinkedinUrl(linkedin);
+        u.setEmailVerified(googleSub != null);    // Google already confirmed the address
         u.setCreatedAt(now);
         u.setApprovalStatus(autoApprove ? User.Approval.APPROVED : User.Approval.PENDING);
         users.save(u);

@@ -38,10 +38,11 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
-                        "/api/v1/auth/google", "/api/v1/auth/google/config").permitAll()
+                        "/api/v1/auth/google", "/api/v1/auth/google/config",
+                        "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset", "/api/v1/auth/email/verify").permitAll()
                 .requestMatchers("/actuator/health", "/ws/**").permitAll()
                 // only exists in the test-classpath DevServer (stand-in for signed S3 URLs); 404 in production
-                .requestMatchers("/dev-files").permitAll()
+                .requestMatchers("/dev-files", "/dev-mail").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/opportunities/**", "/api/v1/companies/**", "/api/v1/public/**").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())

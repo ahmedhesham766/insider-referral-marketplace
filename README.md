@@ -51,6 +51,11 @@ docker compose up --build
   "nokia" finds "Nokia"). If it isn't there they add it; a new company waits for approval. Admins fix its name and
   approve it under Admin → Companies (approving the referrer's LinkedIn code approves it too). Two companies can't share
   a name in any case.
+- Email: a new email/password account gets a link to confirm its address (Google sign-ups are already confirmed);
+  until then a banner asks for it and no emails are sent to that address. "Forgot password?" emails a one-time
+  link (1 hour; same answer for unknown emails); a reset signs out every session. Change or set a password from the
+  account menu. With mail off (`MAIL_ENABLED=false`) these emails are not sent; the dev server keeps them at
+  `http://localhost:8090/dev-mail?to=…`.
 - Notifications (in the app, live, by email, and push on phones): admins hear about new work (accounts to
   review, LinkedIn checks, reports, payments and commissions to confirm), grouped while unread ("3 accounts
   waiting"). Job seekers set job alerts by role, company and/or technology (e.g. "Kubernetes", matched as a whole

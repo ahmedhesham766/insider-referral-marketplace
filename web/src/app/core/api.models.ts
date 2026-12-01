@@ -22,6 +22,10 @@ export interface Me {
   id: number; role: Role; roles?: Role[]; email: string; linkedinUrl?: string;
   /** Admin review of the account; reason and note are shown when it was not approved. */
   approvalStatus?: Approval; approvalReason?: AccountRejectReason; approvalNote?: string;
+  /** Confirmed from the emailed link; emails are sent only to confirmed addresses. */
+  emailVerified?: boolean;
+  /** false for accounts created with Google that never set a password. */
+  hasPassword?: boolean;
 }
 export type Approval = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type AccountRejectReason = 'NAME_MISMATCH' | 'COMPANY_MISMATCH' | 'PHOTO_MISMATCH' | 'LINKEDIN_INVALID'

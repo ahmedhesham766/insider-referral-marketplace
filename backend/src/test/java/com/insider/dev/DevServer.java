@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.insider.referral.ReferralApplication;
 import com.insider.referral.file.StorageService;
 import com.insider.referral.it.TestDatabase;
+import com.insider.referral.it.TestMailbox;
 
 /**
  * Local dev without Docker: embedded PostgreSQL + files on local disk.
@@ -36,7 +37,7 @@ public class DevServer {
     }
 
     @TestConfiguration(proxyBeanMethods = false)
-    @Import(TestDatabase.class)
+    @Import({TestDatabase.class, TestMailbox.class})
     static class DevConfig {
         static final Path ROOT = Path.of(System.getProperty("java.io.tmpdir"), "insider-referral-dev-files");
 
@@ -64,6 +65,26 @@ public class DevServer {
 
         @Bean
         DevFilesController devFilesController() { return new DevFilesController(); }
+
+        @Bean
+        DevMailController devMailController() { return new DevMailController(); }
+    }
+
+    /**
+     * Dev inbox: the account emails (confirm address, reset password) that would have been sent, newest first.
+     * GET /dev-mail?to=someone@x.test. Unauthenticated: dev only.
+     */
+    @RestController
+    static class DevMailController {
+        @GetMapping("/dev-mail")
+        java.util.List<TestMailbox.Mail> mail(@RequestParam(required = false) String to) {
+            java.util.List<TestMailbox.Mail> out = new java.util.ArrayList<>();
+            for (int i = TestMailbox.SENT.size() - 1; i >= 0; i--) {
+                TestMailbox.Mail m = TestMailbox.SENT.get(i);
+                if (to == null || m.to().equalsIgnoreCase(to)) out.add(m);
+            }
+            return out;
+        }
     }
 
     /** Dev stand-in for signed S3 URLs. Unauthenticated: dev only. */

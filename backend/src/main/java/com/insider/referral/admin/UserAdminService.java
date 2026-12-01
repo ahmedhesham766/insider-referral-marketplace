@@ -48,7 +48,8 @@ public class UserAdminService {
                                String linkedinUrl, User.Status status, Instant createdAt, Instant blockedAt,
                                String blockedReason, String companyName, String roleTitle,
                                ReferrerProfile.VerificationStatus verificationStatus,
-                               ReferrerProfile.DisplayMode displayMode, ReferrerStats referrerStats) {}
+                               ReferrerProfile.DisplayMode displayMode, ReferrerStats referrerStats,
+                               boolean emailVerified) {}
 
     private final UserRepository users;
     private final BlacklistRepository blacklist;
@@ -222,6 +223,6 @@ public class UserAdminService {
                 rp == null ? null : rp.getFullName(), refPhoto, nickname, nickPhoto,
                 u.getApprovalStatus(), u.getApprovalReason(), u.getApprovalNote(), u.getApprovalDecidedAt(),
                 u.getLinkedinUrl(), u.getStatus(), u.getCreatedAt(), u.getBlockedAt(), u.getBlockedReason(), company,
-                roleTitle, vs, dm, stats);
+                roleTitle, vs, dm, stats, u.isEmailVerified());
     }
 }

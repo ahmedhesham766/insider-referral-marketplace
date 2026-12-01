@@ -46,6 +46,16 @@ import { Toast } from '../../shared/shared';
           </div>
         </div>
       }
+      @if (m.role !== 'ADMIN' && m.emailVerified === false) {
+        <div class="banner" role="status">
+          <div class="notice">
+            <span aria-hidden="true">✉️</span>
+            <div class="text"><strong>{{ 'verifyEmail.bannerTitle' | t }}</strong>
+              <p class="small">{{ 'verifyEmail.bannerText' | t: { email: m.email } }}</p></div>
+            <button class="small secondary" (click)="resend()" [disabled]="busy()">{{ 'verifyEmail.resend' | t }}</button>
+          </div>
+        </div>
+      }
     }`,
 })
 export class AccountBannerComponent implements OnInit {
@@ -70,6 +80,14 @@ export class AccountBannerComponent implements OnInit {
 
   private refresh() {
     this.api.me().subscribe({ next: me => this.auth.setUser({ ...this.auth.user(), ...me }), error: () => {} });
+  }
+
+  resend() {
+    this.busy.set(true);
+    this.api.resendVerification().subscribe({
+      next: () => { this.busy.set(false); this.toast.ok(this.i18n.t('verifyEmail.resent')); },
+      error: e => { this.busy.set(false); this.toast.err(this.i18n.error(e)); },
+    });
   }
 
   again() {

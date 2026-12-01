@@ -36,6 +36,8 @@ public class User {
 
     @Enumerated(EnumType.STRING)
     private Approval approvalStatus = Approval.PENDING;
+    /** Confirmed from the emailed link (or by Google). Emails go only to confirmed addresses. */
+    private boolean emailVerified;
     /** Why it was rejected (an {@link AccountRejectReason} name), shown to the user. */
     private String approvalReason;
     /** The admin's note to the user, optional except for OTHER. */
