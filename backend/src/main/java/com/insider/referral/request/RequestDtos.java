@@ -22,7 +22,7 @@ public final class RequestDtos {
 
     /** Visible to the referrer only (plus admin). */
     /** What the employee sees: the CV link as it was sent with the request. */
-    public record CandidateSummary(String fullName, String linkedinUrl, String cvLabel, String cvUrl) {}
+    public record CandidateSummary(String fullName, Long photoFileId, String linkedinUrl, String cvLabel, String cvUrl) {}
 
     /**
      * One shape for both sides. For candidates `referrer` is the public (possibly anonymous) view;

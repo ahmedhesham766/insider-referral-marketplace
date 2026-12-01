@@ -22,7 +22,7 @@ import com.insider.referral.file.StorageService;
 import jakarta.servlet.http.Cookie;
 
 /** Refresh token as HttpOnly cookie for browsers, in the body for mobile; DB-backed rate limiting. */
-@SpringBootTest(properties = {"app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H",
+@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H",
         "app.jwt.access-ttl=PT20M", "app.jwt.refresh-ttl=P7D"})
 @AutoConfigureMockMvc
 @Import(TestDatabase.class)

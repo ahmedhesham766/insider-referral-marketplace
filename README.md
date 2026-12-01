@@ -43,6 +43,11 @@ docker compose up --build
 - Mailpit (dev inbox for notification emails): http://localhost:8025
 - Seeded admin: `admin@local.test` / `admin12345` (set via `ADMIN_EMAIL` / `ADMIN_PASSWORD`)
 - Accounts have no phone number: sign up with email + password or with Google.
+- Every new account is reviewed by an admin (name, company and photo must match LinkedIn). Until it is approved, a job
+  seeker can't send requests and a referrer can't post or accept; a rejected user sees the reason, fixes their profile and
+  asks again. Approving a referrer's LinkedIn code also approves the account. Set `app.accounts.auto-approve=true` to skip
+  the review in development.
+- Referrers show their real name and photo, or appear anonymously with a unique nickname ("Ginger Cat") and a nickname picture.
 - One account can be a job seeker and a referrer at the same time (pick "both" at sign-up, or add the other role
   later). The login holds every role; each request knows which side you are on, so nothing needs switching.
 

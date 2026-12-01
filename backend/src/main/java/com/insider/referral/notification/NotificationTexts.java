@@ -14,6 +14,10 @@ public final class NotificationTexts {
     private record Text(String title, String body) {}
 
     private static final Map<NotificationType, Text> TEXTS = Map.ofEntries(
+            Map.entry(NotificationType.ACCOUNT_APPROVED, new Text("Your account is approved",
+                    "Welcome aboard! Your account was reviewed and approved.")),
+            Map.entry(NotificationType.ACCOUNT_REJECTED, new Text("Your account needs changes",
+                    "Your account wasn't approved: {reasonLabel}. {note} Update your profile and ask for a review again.")),
             Map.entry(NotificationType.NEW_OPPORTUNITY_MATCH, new Text("A new opportunity for you", "{title} at {company}")),
             Map.entry(NotificationType.NEW_OPPORTUNITY_IN_COMPANY, new Text("New opportunity at your company", "{title} at {company}. Want to offer a referral? Set your price.")),
             Map.entry(NotificationType.NEW_REQUEST, new Text("New referral request", "Someone asked you to review their CV for {opportunityTitle}.")),
@@ -49,6 +53,16 @@ public final class NotificationTexts {
             Map.entry("NOT_SELECTED", "Not selected"),
             Map.entry("CANCELLED", "Cancelled"));
 
+    private static final Map<String, String> REJECT_REASON = Map.of(
+            "NAME_MISMATCH", "your name doesn't match your LinkedIn profile",
+            "COMPANY_MISMATCH", "your company doesn't match your LinkedIn profile",
+            "PHOTO_MISMATCH", "your photo doesn't match your LinkedIn profile",
+            "LINKEDIN_INVALID", "we couldn't confirm your LinkedIn profile",
+            "NICKNAME_INAPPROPRIATE", "your nickname isn't appropriate",
+            "NICK_PHOTO_INAPPROPRIATE", "your nickname picture isn't appropriate",
+            "FAKE_ACCOUNT", "the account doesn't look genuine",
+            "OTHER", "see the note");
+
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)}");
 
     public static String title(NotificationType type) {
@@ -65,6 +79,8 @@ public final class NotificationTexts {
             String key = m.group(1);
             Object v = key.equals("toLabel")
                     ? STATUS.getOrDefault(String.valueOf(payload.get("to")), String.valueOf(payload.get("to")))
+                    : key.equals("reasonLabel")
+                    ? REJECT_REASON.getOrDefault(String.valueOf(payload.get("reason")), String.valueOf(payload.get("reason")))
                     : payload.get(key);
             m.appendReplacement(sb, Matcher.quoteReplacement(v == null ? "" : String.valueOf(v)));
         }

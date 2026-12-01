@@ -20,7 +20,12 @@ export interface ErrorBody { code: string; message: string; fields?: Record<stri
 export interface Me {
   /** role: the role this session acts as; roles: every role the account holds. */
   id: number; role: Role; roles?: Role[]; email: string; linkedinUrl?: string;
+  /** Admin review of the account; reason and note are shown when it was not approved. */
+  approvalStatus?: Approval; approvalReason?: AccountRejectReason; approvalNote?: string;
 }
+export type Approval = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type AccountRejectReason = 'NAME_MISMATCH' | 'COMPANY_MISMATCH' | 'PHOTO_MISMATCH' | 'LINKEDIN_INVALID'
+  | 'NICKNAME_INAPPROPRIATE' | 'NICK_PHOTO_INAPPROPRIATE' | 'FAKE_ACCOUNT' | 'OTHER';
 export interface TokenResponse { accessToken: string; refreshToken: string; expiresIn: number; user: Me; }
 export interface RegisterRequest {
   email: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string;
@@ -34,7 +39,7 @@ export interface GoogleAuthRequest {
   idToken: string; role?: 'CANDIDATE' | 'REFERRER'; fullName?: string; linkedinUrl?: string; bothRoles?: boolean;
 }
 
-export interface CandidateProfile { userId: number; fullName: string; pointsBalance: number; cvs: Cv[]; }
+export interface CandidateProfile { userId: number; fullName: string; photoFileId?: number; pointsBalance: number; cvs: Cv[]; }
 /** A link to one of the job seeker's CVs (e.g. a Google Drive share link) with a name like "Backend Engineer". */
 export interface Cv { id: number; label: string; url: string; createdAt: string; }
 export interface Interest { roleCategory?: string | null; companyId?: number | null; seniority?: string | null; location?: string | null; }
@@ -50,7 +55,8 @@ export interface PublicReferrer {
   recentReviews?: { stars: number; comment: string; createdAt: string }[];
 }
 export interface ReferrerProfile {
-  userId: number; fullName: string; photoFileId?: number; companyId?: number; companyName?: string; roleTitle?: string;
+  userId: number; fullName: string; photoFileId?: number; nickname?: string; nickPhotoFileId?: number;
+  companyId?: number; companyName?: string; roleTitle?: string;
   displayMode: DisplayMode; verificationStatus: VerificationStatus; payoutMode: PayoutMode; instapayNumber?: string;
   stats: ReferrerStats;
 }
@@ -101,7 +107,7 @@ export interface RequestView {
   opportunity: { id: number; title: string; companyName: string; roleCategory: string; seniority?: string; location?: string; jobLink?: string };
   offerId: number; price: number; payoutMode?: PayoutMode; message?: string; rejectionReason?: RejectionReason;
   expiresAt?: string; interviewConfirmDeadline?: string; createdAt: string; updatedAt: string;
-  referrer: PublicReferrer; candidate?: { fullName: string; linkedinUrl: string; cvLabel?: string; cvUrl?: string };
+  referrer: PublicReferrer; candidate?: { fullName: string; photoFileId?: number; linkedinUrl: string; cvLabel?: string; cvUrl?: string };
   /** Your side on this request: the job seeker who asked, or the referrer who received it. */
   viewerSide: ActorType;
 }
@@ -156,6 +162,9 @@ export interface Rating { requestId: number; stars: number; comment?: string; cr
 
 export interface AdminUser {
   id: number; role: Role; roles?: Role[]; fullName?: string; email: string; linkedinUrl?: string;
+  candidateName?: string; candidatePhotoFileId?: number; referrerName?: string; referrerPhotoFileId?: number;
+  nickname?: string; nickPhotoFileId?: number;
+  approvalStatus: Approval; approvalReason?: AccountRejectReason; approvalNote?: string; approvalDecidedAt?: string;
   status: 'ACTIVE' | 'BLOCKED'; createdAt: string; blockedAt?: string; blockedReason?: string; companyName?: string;
   roleTitle?: string; verificationStatus?: VerificationStatus; displayMode?: DisplayMode; referrerStats?: ReferrerStats;
 }

@@ -16,6 +16,7 @@ describe('ReferrerNamePipe', () => {
       verifiedProfile: true, verifiedEmployee: false, stats };
     expect(pipe.transform(anon)).toBe('Anonymous · Data Lead');
     expect(pipe.transform({ ...anon, anonymous: false, displayName: 'Sara Nabil' })).toBe('Sara Nabil');
+    expect(pipe.transform({ ...anon, displayName: 'Ginger Cat' })).toBe('Ginger Cat');
   });
 });
 

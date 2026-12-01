@@ -6,12 +6,13 @@ import { Interest, OfferCard, Opportunity, PayoutPreview, ReferrerProfile } from
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { CvLinksComponent } from '../candidate/cv-links.component';
+import { AvatarComponent } from '../../shared/avatar.component';
 import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/shared';
 
 @Component({
   selector: 'app-opportunity-detail',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe, SkeletonComponent, CvLinksComponent],
+  imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe, SkeletonComponent, CvLinksComponent, AvatarComponent],
   styles: [`
     .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-soft); color: var(--brand);
       display: grid; place-items: center; font-weight: 700; flex: none; }
@@ -67,7 +68,7 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from
           @for (c of offers(); track c.offerId) {
             <article class="card stack">
               <div class="row">
-                <div class="avatar">{{ c.referrer.anonymous ? '?' : c.referrer.displayName.charAt(0) }}</div>
+                <app-avatar [fileId]="c.referrer.photoFileId" [size]="44" [fallback]="c.referrer.anonymous ? '?' : c.referrer.displayName.charAt(0)" />
                 <div>
                   <strong>{{ c.referrer | refName }}</strong>
                   <div class="muted small">{{ c.referrer.roleTitle }} · {{ c.referrer.companyName }}</div>

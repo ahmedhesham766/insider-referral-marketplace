@@ -38,11 +38,12 @@ public final class AuthDtos {
     public record TokenResponse(String accessToken, String refreshToken, long expiresIn, MeResponse user) {}
 
     /** {@code role} is the role this session acts as; {@code roles} every role the user holds. */
+    /** {@code approvalStatus}: the admin review of the account; reason and note are shown when rejected. */
     public record MeResponse(Long id, Role role, java.util.List<Role> roles, String email,
-                             String linkedinUrl) {
+                             String linkedinUrl, User.Approval approvalStatus, String approvalReason, String approvalNote) {
         public static MeResponse of(User u, Role role, java.util.List<Role> roles) {
             return new MeResponse(u.getId(), role, roles, u.getEmail(),
-                    u.getLinkedinUrl());
+                    u.getLinkedinUrl(), u.getApprovalStatus(), u.getApprovalReason(), u.getApprovalNote());
         }
     }
 }

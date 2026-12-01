@@ -98,6 +98,42 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
         '403': { $ref: '#/components/responses/Error' }
+  /api/v1/me/review-again:
+    post:
+      tags: [auth]
+      operationId: reviewAgain
+      description: After fixing a profile that was not approved, put the account back in the admin's review queue.
+      responses:
+        '200': { description: 'Me, with approvalStatus PENDING' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/referrer/nickname-suggestions:
+    get:
+      tags: [profile]
+      operationId: nicknameSuggestions
+      description: A few unique nicknames nobody uses yet, like "Ginger Cat".
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: string } } } } } }
+  /api/v1/admin/users/{id}/approve:
+    post:
+      tags: [admin]
+      operationId: approveAccount
+      description: Name, company, photo and LinkedIn check out. The user is notified (ACCOUNT_APPROVED).
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      responses: { '200': { description: The updated user } }
+  /api/v1/admin/users/{id}/reject:
+    post:
+      tags: [admin]
+      operationId: rejectAccount
+      description: >
+        Not approved, with a reason the user sees (NAME_MISMATCH, COMPANY_MISMATCH, PHOTO_MISMATCH, LINKEDIN_INVALID,
+        NICKNAME_INAPPROPRIATE, NICK_PHOTO_INAPPROPRIATE, FAKE_ACCOUNT, OTHER) and an optional note (required for OTHER).
+        The user is notified (ACCOUNT_REJECTED) and can fix their profile and ask again.
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string }, note: { type: string } } } } }
+      responses:
+        '200': { description: The updated user }
+        '400': { $ref: '#/components/responses/Error' }
   /api/v1/auth/logout:
     post:
       tags: [auth]

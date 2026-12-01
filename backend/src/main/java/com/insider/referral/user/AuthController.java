@@ -96,6 +96,12 @@ public class AuthController {
         return auth.me(me.id(), me.role());
     }
 
+    /** "I fixed my profile, please review my account again." */
+    @PostMapping("/me/review-again")
+    public MeResponse reviewAgain(@AuthenticationPrincipal AuthPrincipal me) {
+        return auth.requestReview(me.id(), me.role());
+    }
+
     /** Act as CANDIDATE or REFERRER; adds the role on first use. Returns fresh tokens for that role. */
     @PostMapping("/auth/switch-role")
     public TokenResponse switchRole(@AuthenticationPrincipal AuthPrincipal me, @Valid @RequestBody SwitchRoleRequest body,

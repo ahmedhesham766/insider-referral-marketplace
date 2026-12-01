@@ -31,7 +31,7 @@ import com.insider.referral.file.StorageService;
 import jakarta.servlet.http.Cookie;
 
 /** One account can look for a job and refer: switch roles, keep the role across refresh, no self-referral. */
-@SpringBootTest(properties = {
+@SpringBootTest(properties = {"app.accounts.auto-approve=true", 
         "app.admin.email=admin@dual.test",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
@@ -72,7 +72,7 @@ class DualRoleIntegrationTest {
                 post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
             }
         }
-        put(ref, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM"))
+        put(ref, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM", "nickname", nick()))
                 .andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
         long opp = body(post(ref, "/api/v1/opportunities", Map.of("title", "Backend Engineer", "roleCategory", "SOFTWARE",
                 "jobLink", "https://initech.test/jobs/1", "price", 250, "capacity", 3))).get("id").asLong();
@@ -177,7 +177,7 @@ class DualRoleIntegrationTest {
                 post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
             }
         }
-        put(token, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM"))
+        put(token, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM", "nickname", nick()))
                 .andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
     }
 
@@ -215,4 +215,8 @@ class DualRoleIntegrationTest {
     private static MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder b, String token) {
         return token == null ? b : b.header("Authorization", "Bearer " + token);
     }
+
+    private static final java.util.concurrent.atomic.AtomicInteger NICK = new java.util.concurrent.atomic.AtomicInteger();
+
+    private static String nick() { return "Test Nick " + NICK.incrementAndGet() + " " + System.nanoTime() % 100000; }
 }

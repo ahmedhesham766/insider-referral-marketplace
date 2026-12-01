@@ -95,6 +95,8 @@ export class ReferrerNamePipe implements PipeTransform {
   private i18n = inject(I18n);
   transform(r?: PublicReferrer | null): string {
     if (!r) return '';
-    return r.anonymous ? `${this.i18n.t('opp.anonymous')} · ${r.roleTitle ?? ''}` : r.displayName;
+    if (!r.anonymous) return r.displayName;
+    // anonymous: their nickname ("Ginger Cat"); older profiles without one show "Anonymous · role"
+    return r.displayName && !r.displayName.startsWith('Anonymous ') ? r.displayName : `${this.i18n.t('opp.anonymous')} · ${r.roleTitle ?? ''}`;
   }
 }

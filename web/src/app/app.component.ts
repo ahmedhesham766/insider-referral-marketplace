@@ -7,13 +7,14 @@ import { Api } from './core/api.service';
 import { AuthService } from './core/auth.service';
 import { I18n, TranslatePipe } from './core/i18n/i18n.service';
 import { ThemeService } from './core/theme.service';
+import { AccountBannerComponent } from './features/common/account-banner.component';
 import { ToastsComponent } from './shared/shared';
 import { Realtime } from './core/realtime.service';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe, ToastsComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe, ToastsComponent, AccountBannerComponent],
   styles: [`
     header {
       position: sticky; top: 0; z-index: 30;
@@ -160,6 +161,7 @@ import { Realtime } from './core/realtime.service';
         </div>
       }
     </header>
+    @if (auth.loggedIn()) { <app-account-banner /> }
 
     <ng-template #links>
       @if (auth.role() === 'ADMIN') {

@@ -81,6 +81,12 @@ public class ProfileController {
         return points.balance(me.id());
     }
 
+    @GetMapping("/referrer/nickname-suggestions")
+    @PreAuthorize("hasRole('REFERRER')")
+    public List<String> nicknameSuggestions() {
+        return profiles.nicknameSuggestions();
+    }
+
     @GetMapping("/referrer/profile")
     @PreAuthorize("hasRole('REFERRER')")
     public ReferrerProfileDto referrer(@AuthenticationPrincipal AuthPrincipal me) {

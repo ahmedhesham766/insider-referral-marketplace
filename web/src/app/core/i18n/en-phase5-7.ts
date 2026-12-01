@@ -162,6 +162,8 @@ export const EN_5_7: Record<string, string> = {
   'notif.NEW_PROOF': 'New proof added on request #{requestId}',
   'notif.REPORT_OUTCOME': 'A report on request #{requestId} was resolved',
   'notif.ACCOUNT_BLOCKED': 'Your account was blocked',
+  'notif.ACCOUNT_APPROVED': 'Your account is approved. Welcome aboard!',
+  'notif.ACCOUNT_REJECTED': "Your account wasn't approved yet. See the reason at the top of the page.",
 
   'err.CHAT_CLOSED': "The chat is open from the referrer's review until the request ends.",
   'err.CHAT_NOT_OPEN': 'The chat opens when the referrer opens your request.',

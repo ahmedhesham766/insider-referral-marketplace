@@ -4,12 +4,13 @@ import { Api } from '../../core/api.service';
 import { CandidateProfile, Company, Interest, PointsBalance } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { CvLinksComponent } from './cv-links.component';
+import { AvatarComponent } from '../../shared/avatar.component';
 import { ROLE_CATEGORIES, SENIORITIES, Toast, SkeletonComponent } from '../../shared/shared';
 
 @Component({
   selector: 'app-candidate-profile',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, SkeletonComponent, CvLinksComponent],
+  imports: [FormsModule, TranslatePipe, SkeletonComponent, CvLinksComponent, AvatarComponent],
   template: `
     <main class="container stack">
       <h1>{{ 'candidate.profileTitle' | t }}</h1>
@@ -20,7 +21,14 @@ import { ROLE_CATEGORIES, SENIORITIES, Toast, SkeletonComponent } from '../../sh
       @if (profile(); as p) {
         <div class="grid">
           <section class="card stack">
-            <label>{{ 'auth.fullName' | t }} <input [(ngModel)]="fullName" name="fullName"></label>
+            <div class="row" style="gap:1rem;align-items:center">
+              <app-avatar [fileId]="p.photoFileId" [size]="64" [fallback]="(p.fullName || '?').charAt(0).toUpperCase()" [alt]="p.fullName" />
+              <label style="flex:1">{{ 'cand.photo' | t }}
+                <input type="file" accept="image/png,image/jpeg,image/webp" (change)="uploadPhoto($event)">
+              </label>
+            </div>
+            <label>{{ 'ref.realName' | t }} <input [(ngModel)]="fullName" name="fullName">
+              <span class="muted small" style="font-weight:400">{{ 'cand.realNameHint' | t }}</span></label>
             <button (click)="saveName()" [disabled]="!fullName.trim()">{{ 'common.save' | t }}</button>
           </section>
 
@@ -96,6 +104,20 @@ export class CandidateProfileComponent implements OnInit {
   saveName() {
     this.api.updateCandidateProfile({ fullName: this.fullName.trim() }).subscribe({
       next: p => { this.profile.set(p); this.toast.ok(this.i18n.t('common.saved')); },
+      error: e => this.toast.err(this.i18n.error(e)),
+    });
+  }
+
+  uploadPhoto(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.api.upload('PHOTO', file).subscribe({
+      next: f => this.api.updateCandidateProfile({ photoFileId: f.id }).subscribe({
+        next: p => { this.profile.set(p); this.toast.ok(this.i18n.t('ref.photoSaved')); },
+        error: e => this.toast.err(this.i18n.error(e)),
+      }),
       error: e => this.toast.err(this.i18n.error(e)),
     });
   }

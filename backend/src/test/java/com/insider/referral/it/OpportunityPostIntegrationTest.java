@@ -34,7 +34,7 @@ import com.insider.referral.file.StorageService;
  * Posting an opportunity: post details (internal roles, employment type, work mode, deadline) and who is
  * told about it: verified colleagues at the same company and candidates interested in the company.
  */
-@SpringBootTest(properties = {
+@SpringBootTest(properties = {"app.accounts.auto-approve=true", 
         "app.admin.email=admin@post.test",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
@@ -132,7 +132,7 @@ class OpportunityPostIntegrationTest {
                 post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
             }
         }
-        put(t, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM"))
+        put(t, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM", "nickname", nick()))
                 .andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
         return t;
     }
@@ -167,4 +167,8 @@ class OpportunityPostIntegrationTest {
     private static MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder b, String token) {
         return token == null ? b : b.header("Authorization", "Bearer " + token);
     }
+
+    private static final java.util.concurrent.atomic.AtomicInteger NICK = new java.util.concurrent.atomic.AtomicInteger();
+
+    private static String nick() { return "Test Nick " + NICK.incrementAndGet() + " " + System.nanoTime() % 100000; }
 }

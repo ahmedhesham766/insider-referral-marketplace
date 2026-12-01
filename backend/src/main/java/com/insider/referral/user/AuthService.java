@@ -38,6 +38,9 @@ public class AuthService {
     private final GoogleTokenVerifier google;
     private final Clock clock;
     private final Duration refreshTtl;
+    /** Development / tests: new accounts are approved right away instead of waiting for an admin. */
+    @Value("${app.accounts.auto-approve:false}")
+    private boolean autoApprove;
 
     public AuthService(UserRepository users, BlacklistRepository blacklist, RefreshTokenRepository refreshTokens,
                        CandidateProfileRepository candidates,
@@ -113,6 +116,7 @@ public class AuthService {
         u.setGoogleSub(googleSub);
         u.setLinkedinUrl(linkedin);
         u.setCreatedAt(now);
+        u.setApprovalStatus(autoApprove ? User.Approval.APPROVED : User.Approval.PENDING);
         users.save(u);
 
         createProfile(u.getId(), role, fullName, now);
@@ -179,6 +183,17 @@ public class AuthService {
     @Transactional
     public void logoutByRefreshToken(String refreshToken) {
         refreshTokens.findByTokenHash(Hashing.sha256(refreshToken)).ifPresent(t -> refreshTokens.revokeAllForUser(t.getUserId()));
+    }
+
+    /** After fixing a rejected profile: back in the admin's queue. */
+    @Transactional
+    public MeResponse requestReview(Long userId, Role activeRole) {
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        if (u.getApprovalStatus() != User.Approval.REJECTED) {
+            throw ApiException.conflict("NOT_REJECTED", "Your account is not rejected");
+        }
+        u.setApprovalStatus(User.Approval.PENDING);
+        return MeResponse.of(u, activeRole, rolesOf(u));
     }
 
     public MeResponse me(Long userId, Role activeRole) {

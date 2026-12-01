@@ -42,6 +42,7 @@ public class AdminSeeder implements ApplicationRunner {
         if (email.isBlank() || password.isBlank() || users.existsByEmailIgnoreCase(email)) return;
         User admin = new User();
         admin.setRole(Role.ADMIN);
+        admin.setApprovalStatus(com.insider.referral.user.User.Approval.APPROVED);
         admin.setEmail(Normalizers.email(email));
         admin.setPasswordHash(encoder.encode(password));
         admin.setCreatedAt(Instant.now(clock));

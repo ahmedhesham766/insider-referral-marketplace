@@ -16,11 +16,12 @@ import { ProofsPanelComponent } from './proofs-panel.component';
 const CHAT_WRITABLE: RequestStatus[] = ['UNDER_REVIEW', 'ACCEPTED', 'REFERRED', 'INTERVIEW_SCHEDULED', 'PAID'];
 const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETED'];
 
+import { AvatarComponent } from '../../shared/avatar.component';
 @Component({
   selector: 'app-request-detail',
   standalone: true,
   imports: [FormsModule, RouterLink, TranslatePipe, StatusBadgeComponent, TrackRecordComponent, ReferrerNamePipe,
-    ChatPanelComponent, PaymentPanelComponent, ProofsPanelComponent, SkeletonComponent],
+    ChatPanelComponent, PaymentPanelComponent, ProofsPanelComponent, SkeletonComponent, AvatarComponent],
   styles: [`
     .layout { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
     @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
@@ -75,7 +76,10 @@ const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETE
                 <span class="muted small">{{ r.referrer.roleTitle }} · {{ r.referrer.companyName }}</span>
                 <app-track [stats]="r.referrer.stats" />
               } @else if (r.candidate) {
-                <h3>{{ 'req.candidate' | t }}: {{ r.candidate.fullName }}</h3>
+                <div class="row" style="gap:.75rem">
+                  <app-avatar [fileId]="r.candidate.photoFileId" [size]="52" [fallback]="(r.candidate.fullName || '?').charAt(0)" [alt]="r.candidate.fullName" />
+                  <h3 style="margin:0">{{ 'req.candidate' | t }}: {{ r.candidate.fullName }}</h3>
+                </div>
                 <div class="row">
                   @if (r.candidate.cvUrl) {
                     <a class="btn" [href]="r.candidate.cvUrl" target="_blank" rel="noopener noreferrer" [title]="r.candidate.cvUrl">

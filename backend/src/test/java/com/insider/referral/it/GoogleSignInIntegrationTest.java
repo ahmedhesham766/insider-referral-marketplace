@@ -28,7 +28,7 @@ import com.insider.referral.user.GoogleTokenVerifier;
 import com.insider.referral.user.GoogleTokenVerifier.GoogleIdentity;
 
 /** Sign in with Google: sign-up completion, linking by email, no password login for Google-only accounts. */
-@SpringBootTest(properties = {"app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
+@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
 @AutoConfigureMockMvc
 @Import(TestDatabase.class)
 class GoogleSignInIntegrationTest {

@@ -33,7 +33,7 @@ import com.insider.referral.file.StorageService;
  * sign-up, LinkedIn verification by admin, opportunity + dedup, anonymity,
  * request lifecycle, points, CLEAR refund and authorization.
  */
-@SpringBootTest(properties = {
+@SpringBootTest(properties = {"app.accounts.auto-approve=true", 
         "app.admin.email=admin@test.local",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
@@ -75,7 +75,7 @@ class ReferralLifecycleIntegrationTest {
         get(referrer, "/api/v1/admin/verifications").andExpect(status().isForbidden());
         post(admin, "/api/v1/admin/verifications/" + queue.get(0).get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
 
-        put(referrer, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM"))
+        put(referrer, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM", "nickname", nick()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
 
         // --- opportunity + dedup
@@ -84,10 +84,10 @@ class ReferralLifecycleIntegrationTest {
         post(referrer, "/api/v1/opportunities", opportunityBody("https://JOBS.acme.test/1"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("OPPORTUNITY_EXISTS"));
 
-        // --- public referrer card is anonymous
+        // --- public referrer card is anonymous: the nickname, never the real name
         String cards = get(null, "/api/v1/opportunities/" + oppId + "/offers").andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(cards).contains("Anonymous Backend Engineer").contains("Acme Corp")
+        assertThat(cards).contains("Test Nick").contains("Acme Corp")
                 .doesNotContain(REFERRER_NAME).doesNotContain("ref-one").doesNotContain("userId");
         long offerId = json.readTree(cards).get(0).get("offerId").asLong();
 
@@ -187,4 +187,8 @@ class ReferralLifecycleIntegrationTest {
     private JsonNode body(ResultActions r) throws Exception {
         return json.readTree(r.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
+
+    private static final java.util.concurrent.atomic.AtomicInteger NICK = new java.util.concurrent.atomic.AtomicInteger();
+
+    private static String nick() { return "Test Nick " + NICK.incrementAndGet() + " " + System.nanoTime() % 100000; }
 }
