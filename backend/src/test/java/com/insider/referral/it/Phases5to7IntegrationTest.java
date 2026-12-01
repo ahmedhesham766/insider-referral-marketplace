@@ -117,6 +117,7 @@ class Phases5to7IntegrationTest {
         assertThat(pay.get("status").asText()).isEqualTo("DUE");
         assertThat(pay.get("amount").decimalValue()).isEqualByComparingTo("300");
         assertThat(pay.get("instructions").get("payTo").asText()).isEqualTo("01099990001");   // Direct: referrer's InstaPay
+        assertThat(pay.get("instructions").get("payToName").asText()).isEqualTo("AHMED R**** J****");
         assertThat(pay.has("commissionAmount")).isFalse();                                     // candidate doesn't see the cut
         JsonNode payRef = body(get(direct.token, "/api/v1/requests/" + req + "/payment"));
         assertThat(payRef.get("referrerNet").decimalValue()).isEqualByComparingTo("240");      // 300 - 20%
@@ -274,7 +275,7 @@ class Phases5to7IntegrationTest {
             if (v.get("email").asText().equals(u.email)) post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of());
         }
         Map<String, Object> profile = new java.util.HashMap<>(Map.of("displayMode", "ANONYMOUS", "payoutMode", payout, "nickname", nick()));
-        if (instapay != null) profile.put("instapayNumber", instapay);
+        if (instapay != null) { profile.put("instapayNumber", instapay); profile.put("instapayName", "ahmed  r**** j****"); }
         put(u.token, "/api/v1/referrer/profile", profile).andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
         return u;
     }

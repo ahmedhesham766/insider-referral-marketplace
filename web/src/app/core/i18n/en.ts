@@ -488,4 +488,10 @@ export const EN: Record<string, string> = {
   'err.COMPANY_EXISTS': "Another company already has this name.",
   'err.COMPANY_REQUIRED': "Choose or add your company.",
   'err.COMPANY_NAME_TOO_LONG': "The company name is too long.",
+  'ref.instapayName': "Name on InstaPay",
+  'ref.instapayNameHint': "Exactly as InstaPay shows it: your first name, then the first letter of each other name with stars, e.g. AHMED R**** J****. Payers check it before sending.",
+  'pay.nameOnInstapay': "Name on InstaPay:",
+  'pay.checkName': "Before you send, check that InstaPay shows this same name.",
+  'err.INVALID_INSTAPAY_NAME': "Write the name as InstaPay shows it, e.g. AHMED R**** J****.",
+  'err.INSTAPAY_NAME_REQUIRED': "Add your name as InstaPay shows it, e.g. AHMED R**** J****.",
 };

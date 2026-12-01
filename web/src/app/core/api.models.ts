@@ -57,7 +57,7 @@ export interface PublicReferrer {
 export interface ReferrerProfile {
   userId: number; fullName: string; photoFileId?: number; nickname?: string; nickPhotoFileId?: number;
   companyId?: number; companyName?: string; roleTitle?: string;
-  displayMode: DisplayMode; verificationStatus: VerificationStatus; payoutMode: PayoutMode; instapayNumber?: string;
+  displayMode: DisplayMode; verificationStatus: VerificationStatus; payoutMode: PayoutMode; instapayNumber?: string; instapayName?: string;
   stats: ReferrerStats;
 }
 export interface PayoutPreview {
@@ -139,7 +139,7 @@ export type PaymentStatus = 'DUE' | 'MARKED_PAID' | 'CONFIRMED' | 'PAYOUT_SENT';
 export interface Payment {
   id: number; requestId: number; mode: PayoutMode; status: PaymentStatus; amount: number;
   commissionPct?: number; commissionAmount?: number; referrerNet?: number;
-  instructions?: { method: string; payTo?: string; checkoutUrl?: string };
+  instructions?: { method: string; payTo?: string; payToName?: string; checkoutUrl?: string };
   payoutReference?: string; dueAt: string; paidMarkedAt?: string; confirmedAt?: string; payoutAt?: string;
 }
 export type CommissionStatus = 'PENDING' | 'PROOF_UPLOADED' | 'CONFIRMED';

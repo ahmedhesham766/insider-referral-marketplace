@@ -20,7 +20,9 @@ public enum SettingKey {
     COMMISSION_DIRECT_PCT("payment.commissionDirectPct", "20"),
     COMMISSION_PLATFORM_PCT("payment.commissionPlatformPct", "25"),
     COMMISSION_OVERDUE_DAYS("payment.commissionOverdueDays", "7"),
-    PLATFORM_INSTAPAY("payment.platformInstapay", "");
+    PLATFORM_INSTAPAY("payment.platformInstapay", ""),
+    /** As InstaPay shows the platform account, e.g. INSIDER R**** */
+    PLATFORM_INSTAPAY_NAME("payment.platformInstapayName", "");
 
     private final String key;
     private final String defaultValue;

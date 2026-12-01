@@ -52,7 +52,7 @@ import { Toast } from '../../shared/shared';
               <td><a [routerLink]="['/requests', p.requestId]">#{{ p.requestId }}</a></td>
               <td class="small">{{ 'pay.status.' + p.status | t }}<div class="muted">{{ i18n.date(p.paidMarkedAt || p.confirmedAt || p.dueAt) }}</div></td>
               <td class="small">{{ 'pay.net' | t }}: {{ i18n.money(p.referrerNet) }}
-                @if (p.instructions?.payTo) { <div class="muted" dir="ltr">→ {{ p.instructions!.payTo }}</div> }</td>
+                @if (p.instructions?.payTo) { <div class="muted" dir="ltr">→ {{ p.instructions!.payTo }}@if (p.instructions!.payToName) { · {{ p.instructions!.payToName }} }</div> }</td>
               <td>
                 @if (tab() === 'toConfirm') { <button (click)="confirmPayment(p)">{{ 'admin.confirmReceived' | t }}</button> }
                 @if (tab() === 'payouts') {

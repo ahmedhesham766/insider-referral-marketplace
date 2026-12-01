@@ -52,7 +52,7 @@ export class Api {
   replaceInterests(interests: Interest[]) { return this.http.put<Interest[]>(`${B}/candidate/interests`, { interests }); }
   points() { return this.http.get<PointsBalance>(`${B}/candidate/points`); }
   referrerProfile() { return this.http.get<ReferrerProfile>(`${B}/referrer/profile`); }
-  updateReferrerProfile(body: Partial<Pick<ReferrerProfile, 'fullName' | 'photoFileId' | 'nickname' | 'nickPhotoFileId' | 'displayMode' | 'payoutMode' | 'instapayNumber'>>) {
+  updateReferrerProfile(body: Partial<Pick<ReferrerProfile, 'fullName' | 'photoFileId' | 'nickname' | 'nickPhotoFileId' | 'displayMode' | 'payoutMode' | 'instapayNumber' | 'instapayName'>>) {
     return this.http.put<ReferrerProfile>(`${B}/referrer/profile`, body);
   }
   payoutPreview(price?: number) { return this.http.get<PayoutPreview>(`${B}/referrer/payout-preview`, { params: params({ price }) }); }

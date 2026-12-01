@@ -17,7 +17,8 @@ public interface PaymentProvider {
     /** Instructions shown to the candidate (payer) only. */
     PaymentInstructions instructionsFor(Payment payment, ReferrerProfile referrer);
 
-    record PaymentInstructions(String method, String payTo, String checkoutUrl) {}
+    /** {@code payToName}: the name InstaPay shows for that account, for the payer to check before sending. */
+    record PaymentInstructions(String method, String payTo, String payToName, String checkoutUrl) {}
 
     @Component
     class ManualInstapay implements PaymentProvider {
@@ -30,10 +31,11 @@ public interface PaymentProvider {
 
         @Override
         public PaymentInstructions instructionsFor(Payment payment, ReferrerProfile referrer) {
-            String to = payment.getMode() == PayoutMode.DIRECT
-                    ? referrer.getInstapayNumber()                 // shown only at payment time (spec 13)
+            boolean direct = payment.getMode() == PayoutMode.DIRECT;
+            String to = direct ? referrer.getInstapayNumber()       // shown only at payment time (spec 13)
                     : settings.get(SettingKey.PLATFORM_INSTAPAY);
-            return new PaymentInstructions("INSTAPAY", to, null);
+            String name = direct ? referrer.getInstapayName() : settings.get(SettingKey.PLATFORM_INSTAPAY_NAME);
+            return new PaymentInstructions("INSTAPAY", to, name == null || name.isBlank() ? null : name, null);
         }
     }
 }

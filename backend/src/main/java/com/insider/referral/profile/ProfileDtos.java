@@ -34,14 +34,15 @@ public final class ProfileDtos {
                                      String roleTitle, ReferrerProfile.DisplayMode displayMode,
                                      ReferrerProfile.VerificationStatus verificationStatus,
                                      ReferrerProfile.PayoutMode payoutMode, String instapayNumber,
-                                     ReferrerStats stats) {}
+                                     String instapayName, ReferrerStats stats) {}
 
     /** {@code fullName}: the real name, as on LinkedIn. {@code nickname}: unique, shown when anonymous. */
     public record UpdateReferrerProfile(@Size(min = 1, max = 255) String fullName, Long photoFileId,
                                         @Size(max = 40) String nickname, Long nickPhotoFileId,
                                         ReferrerProfile.DisplayMode displayMode,
                                         ReferrerProfile.PayoutMode payoutMode,
-                                        @Pattern(regexp = "^[0-9a-zA-Z@._+-]{4,64}$") String instapayNumber) {}
+                                        @Pattern(regexp = "^[0-9a-zA-Z@._+-]{4,64}$") String instapayNumber,
+                                        @Size(max = 64) String instapayName) {}
 
     public record PayoutPreview(BigDecimal price, BigDecimal directCommissionPct, BigDecimal directNet,
                                 BigDecimal platformCommissionPct, BigDecimal platformNet) {}

@@ -152,7 +152,7 @@ public class ProfileService {
         return new ReferrerProfileDto(p.getUserId(), p.getFullName(), p.getPhotoFileId(), p.getNickname(), p.getNickPhotoFileId(),
                 p.getCompanyId(), company,
                 p.getRoleTitle(), p.getDisplayMode(), p.getVerificationStatus(), p.getPayoutMode(),
-                p.getInstapayNumber(), presenter.stats(userId));
+                p.getInstapayNumber(), p.getInstapayName(), presenter.stats(userId));
     }
 
     /** Company and role change only through re-verification (VerificationService). */
@@ -187,10 +187,14 @@ public class ProfileService {
             throw ApiException.badRequest("NICKNAME_REQUIRED", "Pick a nickname to appear anonymously");
         }
         if (body.instapayNumber() != null) p.setInstapayNumber(body.instapayNumber());
+        if (body.instapayName() != null) p.setInstapayName(InstapayName.normalize(body.instapayName()));
         // Payout mode change applies to future requests only: it is locked per request at ACCEPTED.
         if (body.payoutMode() != null) p.setPayoutMode(body.payoutMode());
         if (p.getPayoutMode() == ReferrerProfile.PayoutMode.DIRECT && (p.getInstapayNumber() == null || p.getInstapayNumber().isBlank())) {
             throw ApiException.badRequest("INSTAPAY_REQUIRED", "Direct payout needs an InstaPay number");
+        }
+        if (p.getPayoutMode() == ReferrerProfile.PayoutMode.DIRECT && p.getInstapayName() == null) {
+            throw ApiException.badRequest("INSTAPAY_NAME_REQUIRED", "Add your name as InstaPay shows it, e.g. AHMED R**** J****");
         }
         return referrer(userId);
     }

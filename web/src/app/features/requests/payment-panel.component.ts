@@ -28,6 +28,10 @@ import { Toast } from '../../shared/shared';
             <div class="notice warn stack">
               <span>{{ (p.mode === 'DIRECT' ? 'pay.payReferrer' : 'pay.payPlatform') | t }}</span>
               <span class="payto mono" dir="ltr">{{ p.instructions.payTo || '—' }}</span>
+              @if (p.instructions.payToName) {
+                <span class="small">{{ 'pay.nameOnInstapay' | t }} <strong class="mono" dir="ltr">{{ p.instructions.payToName }}</strong></span>
+                <span class="small">{{ 'pay.checkName' | t }}</span>
+              }
               <span class="small">{{ 'pay.afterTransfer' | t }}</span>
             </div>
             <label class="btn" style="cursor:pointer;align-self:flex-start">

@@ -935,6 +935,7 @@ components:
         verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
         payoutMode: { $ref: '#/components/schemas/PayoutMode' }
         instapayNumber: { type: string }
+        instapayName: { type: string, example: 'AHMED R**** J****', description: 'As InstaPay shows it: first name, then each other name as its first letter and stars. Required with DIRECT payout.' }
         stats: { $ref: '#/components/schemas/ReferrerStats' }
     UpdateReferrerProfile:
       type: object
@@ -944,6 +945,7 @@ components:
         displayMode: { $ref: '#/components/schemas/DisplayMode' }
         payoutMode: { $ref: '#/components/schemas/PayoutMode' }
         instapayNumber: { type: string }
+        instapayName: { type: string, example: 'AHMED R**** J****', description: 'As InstaPay shows it: first name, then each other name as its first letter and stars. Required with DIRECT payout.' }
     PayoutPreview:
       type: object
       properties:
@@ -1215,7 +1217,7 @@ components:
         instructions:
           type: object
           description: For the payer (candidate) and admins only, while payment is due.
-          properties: { method: { type: string, example: INSTAPAY }, payTo: { type: string }, checkoutUrl: { type: string, nullable: true } }
+          properties: { method: { type: string, example: INSTAPAY }, payTo: { type: string }, payToName: { type: string, nullable: true, example: 'AHMED R**** J****', description: The name InstaPay shows for that account; check it before sending }, checkoutUrl: { type: string, nullable: true } }
         payoutReference: { type: string }
         dueAt: { type: string, format: date-time }
         paidMarkedAt: { type: string, format: date-time }

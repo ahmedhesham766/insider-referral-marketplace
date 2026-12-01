@@ -39,6 +39,8 @@ public class ReferrerProfile {
     private PayoutMode payoutMode = PayoutMode.DIRECT;
 
     private String instapayNumber;
+    /** As InstaPay shows it, e.g. AHMED R**** J**** (see {@link InstapayName}). */
+    private String instapayName;
 
     public boolean isVerified() { return verificationStatus == VerificationStatus.VERIFIED; }
 }

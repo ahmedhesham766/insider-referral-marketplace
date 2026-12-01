@@ -67,6 +67,6 @@ class PublicReferrerViewTest {
     @Test
     void viewHasNoUserIdField() {
         assertThat(Arrays.stream(PublicReferrerView.class.getRecordComponents()).map(RecordComponent::getName))
-                .doesNotContain("userId", "id", "referrerId", "email", "phone", "instapayNumber");
+                .doesNotContain("userId", "id", "referrerId", "email", "phone", "instapayNumber", "instapayName");
     }
 }

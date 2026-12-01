@@ -16,6 +16,7 @@ import { Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/sha
   standalone: true,
   imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, SkeletonComponent, AvatarComponent],
   styles: [`
+    .hint.bad { color: var(--bad); }
     .layout { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); align-items: start; }
     @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
     .photo-row { display: flex; align-items: center; gap: 1rem; }
@@ -125,11 +126,17 @@ import { Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/sha
                 <p class="muted small" style="margin:0">{{ 'ref.netPreview' | t: { price: pv.price, net: payoutMode === 'DIRECT' ? pv.directNet : pv.platformNet } }}</p>
               }
               @if (payoutMode === 'DIRECT') {
-                <label>{{ 'ref.instapay' | t }} <input [(ngModel)]="instapay" name="ip" dir="ltr"></label>
+                <label>{{ 'ref.instapay' | t }} <input [(ngModel)]="instapay" name="ip" dir="ltr" placeholder="01012345678"></label>
+                <label>{{ 'ref.instapayName' | t }}
+                  <input [ngModel]="instapayName" (ngModelChange)="instapayName = $event.toUpperCase()" name="ipn" dir="ltr"
+                         placeholder="AHMED R**** J****" maxlength="64" autocomplete="off" class="mono"
+                         [attr.aria-invalid]="instapayName.trim() && !nameOk() ? true : null">
+                  <span class="hint" [class.bad]="instapayName.trim() && !nameOk()">{{ 'ref.instapayNameHint' | t }}</span>
+                </label>
               }
             </section>
 
-            <div class="row"><button (click)="save()" [disabled]="busy() || !fullName.trim()">{{ 'common.save' | t }}</button></div>
+            <div class="row"><button (click)="save()" [disabled]="busy() || !fullName.trim() || (payoutMode === 'DIRECT' && !nameOk())">{{ 'common.save' | t }}</button></div>
           </div>
 
           <!-- live preview -->
@@ -171,6 +178,8 @@ export class ReferrerProfileComponent implements OnInit {
   displayMode: DisplayMode = 'PUBLIC';
   payoutMode: PayoutMode = 'DIRECT';
   instapay = '';
+  /** As InstaPay shows it: AHMED R**** J**** */
+  instapayName = '';
   initial = computed(() => (this.profile()?.fullName ?? '?').trim().charAt(0).toUpperCase() || '?');
 
   ngOnInit() {
@@ -188,13 +197,18 @@ export class ReferrerProfileComponent implements OnInit {
     this.displayMode = p.displayMode;
     this.payoutMode = p.payoutMode;
     this.instapay = p.instapayNumber ?? '';
+    this.instapayName = p.instapayName ?? '';
   }
+
+  /** Same rule as the server: first name, then each other name as one letter and stars. */
+  nameOk() { return /^[A-Z]{2,30}( [A-Z]\*{1,20}){1,4}$/.test(this.instapayName.trim().replace(/\s+/g, ' ')); }
 
   save() {
     this.busy.set(true);
     this.api.updateReferrerProfile({
       fullName: this.fullName.trim(), displayMode: this.displayMode, payoutMode: this.payoutMode,
       nickname: this.nickname.trim(), instapayNumber: this.instapay.trim() || undefined,
+      instapayName: this.instapayName.trim() || undefined,
     }).subscribe({
       next: p => { this.busy.set(false); this.apply(p); this.toast.ok(this.i18n.t('common.saved')); },
       error: e => { this.busy.set(false); this.toast.err(this.i18n.error(e)); },
