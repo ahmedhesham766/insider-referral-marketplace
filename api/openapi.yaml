@@ -882,11 +882,13 @@ components:
       properties: { fullName: { type: string } }
     Interest:
       type: object
+      description: A job alert. Every field that is set must match; at least roleCategory, companyId or keyword is set.
       properties:
         roleCategory: { type: string }
         companyId: { type: integer, format: int64 }
         seniority: { type: string }
         location: { type: string }
+        keyword: { type: string, maxLength: 40, description: 'A technology or keyword (Java, React, C#), matched as a whole word in the title and description' }
     ReplaceInterests:
       type: object
       required: [interests]
@@ -1160,7 +1162,7 @@ components:
         id: { type: integer, format: int64 }
         type:
           type: string
-          enum: [NEW_OPPORTUNITY_MATCH, NEW_OPPORTUNITY_IN_COMPANY, NEW_REQUEST, REQUEST_STATUS_CHANGED, REQUEST_EXPIRING_SOON, NEW_CHAT_MESSAGE, PAYMENT_DUE, PAYMENT_REMINDER, PAYMENT_MARKED_PAID, PAYMENT_CONFIRMED, PAYOUT_SENT, COMMISSION_DUE, COMMISSION_OVERDUE, COMMISSION_CONFIRMED, NEW_PROOF, VERIFICATION_APPROVED, VERIFICATION_REJECTED, REPORT_OUTCOME, ACCOUNT_BLOCKED]
+          enum: [NEW_OPPORTUNITY_MATCH, NEW_OPPORTUNITY_IN_COMPANY, NEW_REQUEST, REQUEST_STATUS_CHANGED, REQUEST_EXPIRING_SOON, NEW_CHAT_MESSAGE, PAYMENT_DUE, PAYMENT_REMINDER, PAYMENT_MARKED_PAID, PAYMENT_CONFIRMED, PAYOUT_SENT, COMMISSION_DUE, COMMISSION_OVERDUE, COMMISSION_CONFIRMED, NEW_PROOF, VERIFICATION_APPROVED, VERIFICATION_REJECTED, REPORT_OUTCOME, ACCOUNT_BLOCKED, ACCOUNT_APPROVED, ACCOUNT_REJECTED, ACCOUNT_UNBLOCKED, REPORT_OPENED, ADMIN_ACCOUNT_TO_REVIEW, ADMIN_VERIFICATION_TO_REVIEW, ADMIN_NEW_REPORT, ADMIN_PAYMENT_TO_CONFIRM, ADMIN_COMMISSION_TO_CONFIRM]
         payloadJson: { type: string, description: 'JSON; includes "link" for deep links, e.g. /requests/42' }
         readAt: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }

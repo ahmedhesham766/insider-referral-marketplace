@@ -42,7 +42,8 @@ export interface GoogleAuthRequest {
 export interface CandidateProfile { userId: number; fullName: string; photoFileId?: number; pointsBalance: number; cvs: Cv[]; }
 /** A link to one of the job seeker's CVs (e.g. a Google Drive share link) with a name like "Backend Engineer". */
 export interface Cv { id: number; label: string; url: string; createdAt: string; }
-export interface Interest { roleCategory?: string | null; companyId?: number | null; seniority?: string | null; location?: string | null; }
+/** A job alert: everything set must match (role AND company AND technology). */
+export interface Interest { roleCategory?: string | null; companyId?: number | null; seniority?: string | null; location?: string | null; keyword?: string | null; }
 export interface PointsBalance { balance: number; dailyAllowance: number; nextResetAt: string; }
 
 export interface ReferrerStats {

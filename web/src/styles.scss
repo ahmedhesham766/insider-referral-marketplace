@@ -153,6 +153,8 @@ input, select, textarea {
 input::placeholder, textarea::placeholder { color: var(--faint); }
 input:hover, select:hover, textarea:hover { border-color: var(--faint); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: var(--focus); }
+/* after a submit attempt (Angular marks fields touched), wrong fields turn red */
+input.ng-invalid.ng-touched, select.ng-invalid.ng-touched, textarea.ng-invalid.ng-touched { border-color: var(--bad); }
 input[type='radio'], input[type='checkbox'] { width: 1.05rem; height: 1.05rem; min-height: 0; accent-color: var(--brand); margin: 0; }
 input[type='file'] { padding: .45rem; background: var(--surface-2); }
 input[type='date'] { color-scheme: inherit; }

@@ -132,6 +132,10 @@ public class PaymentService {
         p.setPaidMarkedAt(Instant.now(clock));
         notifications.notify(r.getReferrerId(), NotificationType.PAYMENT_MARKED_PAID,
                 Map.of("requestId", requestId, "amount", p.getAmount(), "link", "/requests/" + requestId));
+        if (p.getMode() == com.insider.referral.profile.ReferrerProfile.PayoutMode.PLATFORM) {   // the money came to us
+            notifications.notifyAdmins(NotificationType.ADMIN_PAYMENT_TO_CONFIRM,
+                    Map.of("requestId", requestId, "amount", p.getAmount(), "link", "/admin/payments"));
+        }
         return toView(p, r, ActorType.CANDIDATE);
     }
 
@@ -189,6 +193,8 @@ public class PaymentService {
         proofs.record(r, referrerId, Proof.Type.COMMISSION, fileId);
         c.setProofFileId(fileId);
         c.setStatus(CommissionDue.Status.PROOF_UPLOADED);
+        notifications.notifyAdmins(NotificationType.ADMIN_COMMISSION_TO_CONFIRM,
+                Map.of("requestId", p.getRequestId(), "amount", c.getAmount(), "link", "/admin/payments"));
         return toView(c);
     }
 

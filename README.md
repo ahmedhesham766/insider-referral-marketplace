@@ -51,6 +51,11 @@ docker compose up --build
   "nokia" finds "Nokia"). If it isn't there they add it; a new company waits for approval. Admins fix its name and
   approve it under Admin → Companies (approving the referrer's LinkedIn code approves it too). Two companies can't share
   a name in any case.
+- Notifications (in the app, live, by email, and push on phones): admins hear about new work (accounts to
+  review, LinkedIn checks, reports, payments and commissions to confirm), grouped while unread ("3 accounts
+  waiting"). Job seekers set job alerts by role, company and/or technology (e.g. "Kubernetes", matched as a whole
+  word in the title and description); everything set in one alert must match. An approved user is told what to do
+  next (search, or verify the company first).
 - Referrers show their real name and photo, or appear anonymously with a unique nickname ("Ginger Cat") and a nickname picture.
 - One account can be a job seeker and a referrer at the same time (pick "both" at sign-up, or add the other role
   later). The login holds every role; each request knows which side you are on, so nothing needs switching.

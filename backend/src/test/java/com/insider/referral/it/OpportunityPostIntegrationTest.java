@@ -62,6 +62,17 @@ class OpportunityPostIntegrationTest {
         put(fan, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("companyId", umbrella)))).andExpect(status().isOk());
         String dataPerson = candidate("data@post.test");         // only interested in data roles
         put(dataPerson, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("roleCategory", "DATA")))).andExpect(status().isOk());
+        String techFan = candidate("tech@post.test");            // follows a technology: whole word, any case
+        put(techFan, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("keyword", "kubernetes")))).andExpect(status().isOk());
+        String javaFan = candidate("java@post.test");            // "java" is not "JavaScript"
+        put(javaFan, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("keyword", "Java")))).andExpect(status().isOk());
+        String dataAtUmbrella = candidate("combo@post.test");    // data roles AT Umbrella: both must match
+        put(dataAtUmbrella, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("roleCategory", "DATA", "companyId", umbrella))))
+                .andExpect(status().isOk());
+        put(javaFan, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("keyword", "<b>"))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_KEYWORD"));
+        put(javaFan, "/api/v1/candidate/interests", Map.of("interests", List.of(Map.of("seniority", "SENIOR"))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INTEREST_EMPTY"));
         // the poster is also job hunting and interested in their own company: no notification about their own post
         String posterAsCandidate = json.readTree(post(poster, "/api/v1/auth/switch-role", Map.of("role", "CANDIDATE"))
                 .andReturn().getResponse().getContentAsString()).get("accessToken").asText();
@@ -78,7 +89,8 @@ class OpportunityPostIntegrationTest {
 
         // an internal role without a link, with the new details
         Map<String, Object> internal = new HashMap<>(Map.of("title", "Platform Engineer", "roleCategory", "SOFTWARE", "capacity", 2,
-                "internal", true, "employmentType", "FULL_TIME", "workMode", "HYBRID"));
+                "internal", true, "employmentType", "FULL_TIME", "workMode", "HYBRID",
+                "description", "Run our Kubernetes clusters. JavaScript is a plus."));
         internal.put("applicationDeadline", LocalDate.now().plusDays(10).toString());
         JsonNode opp = body(post(poster, "/api/v1/opportunities", internal).andExpect(status().isCreated()));
         long oppId = opp.get("id").asLong();
@@ -93,6 +105,10 @@ class OpportunityPostIntegrationTest {
         assertThat(types(colleague)).containsExactly("NEW_OPPORTUNITY_IN_COMPANY");
         assertThat(body(get(colleague, "/api/v1/notifications")).get(0).get("payloadJson").asText()).contains("?join=1");
         assertThat(types(fan)).containsExactly("NEW_OPPORTUNITY_MATCH");
+        assertThat(types(techFan)).containsExactly("NEW_OPPORTUNITY_MATCH");
+        assertThat(types(javaFan)).isEmpty();
+        assertThat(types(dataAtUmbrella)).isEmpty();
+        assertThat(types(dataPerson)).isEmpty();
         assertThat(types(elsewhere)).isEmpty();
         assertThat(types(dataPerson)).isEmpty();
         assertThat(types(poster)).doesNotContain("NEW_OPPORTUNITY_MATCH", "NEW_OPPORTUNITY_IN_COMPANY");

@@ -121,6 +121,10 @@ public class ReportService {
         rep.setCreatedAt(Instant.now(clock));
         reports.save(rep);
         requests.setDisputed(r.getId(), true);
+        notifications.notifyAdmins(NotificationType.ADMIN_NEW_REPORT,
+                Map.of("requestId", r.getId(), "reason", reason.name(), "link", "/admin/reports"));
+        notifications.notify(rep.getReportedId(), NotificationType.REPORT_OPENED,
+                Map.of("requestId", r.getId(), "link", "/requests/" + r.getId()));
         return rep;
     }
 

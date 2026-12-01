@@ -52,7 +52,9 @@ class AccountReviewIntegrationTest {
         // ---- a referrer: the LinkedIn check by the admin approves the account too
         String ref = register("ref@review.test", "REFERRER", "Mona Real-Name", "mona-real");
         get(ref, "/api/v1/me").andExpect(jsonPath("$.approvalStatus").value("PENDING"));
+        assertThat(notifs(admin)).contains("ADMIN_ACCOUNT_TO_REVIEW");                     // the admin hears about new accounts
         post(ref, "/api/v1/referrer/verification", Map.of("companyName", "Initech Review", "roleTitle", "Engineer")).andExpect(status().isCreated());
+        assertThat(notifs(admin)).contains("ADMIN_VERIFICATION_TO_REVIEW").contains("Initech Review");
         for (JsonNode v : body(get(admin, "/api/v1/admin/verifications"))) {
             post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
         }
@@ -120,8 +122,10 @@ class AccountReviewIntegrationTest {
         put(cand, "/api/v1/candidate/profile", Map.of("fullName", "Karim S. Mahmoud")).andExpect(status().isOk());
         post(cand, "/api/v1/me/review-again", Map.of()).andExpect(jsonPath("$.approvalStatus").value("PENDING"));
         post(cand, "/api/v1/me/review-again", Map.of()).andExpect(status().isConflict());
+        assertThat(notifs(admin)).contains("Karim S. Mahmoud").contains("\\\"again\\\":true");   // asked again, grouped
         post(admin, "/api/v1/admin/users/" + candId + "/approve", Map.of()).andExpect(jsonPath("$.approvalStatus").value("APPROVED"));
         assertThat(types(cand)).contains("ACCOUNT_APPROVED");
+        assertThat(notifs(cand)).contains("CANDIDATE").contains("/opportunities");          // "you can start searching"
         long req = body(post(cand, "/api/v1/requests", Map.of("offerId", offer)).andExpect(status().isCreated())).get("id").asLong();
 
         // the employee sees the job seeker's real name and photo
@@ -133,6 +137,10 @@ class AccountReviewIntegrationTest {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private String notifs(String token) throws Exception {
+        return body(get(token, "/api/v1/notifications")).toString();
+    }
 
     private static JsonNode find(JsonNode list, String email) {
         for (JsonNode n : list) if (n.get("email").asText().equals(email)) return n;

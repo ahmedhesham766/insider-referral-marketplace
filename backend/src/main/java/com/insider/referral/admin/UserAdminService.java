@@ -99,7 +99,7 @@ public class UserAdminService {
         u.setApprovalNote(null);
         u.setApprovalDecidedAt(Instant.now(clock));
         u.setApprovalDecidedBy(adminId);
-        notifications.notify(userId, NotificationType.ACCOUNT_APPROVED, Map.of("link", "/"));
+        notifications.notify(userId, NotificationType.ACCOUNT_APPROVED, approvedNextStep(userId));
         audit.log(adminId, "ACCOUNT_APPROVE", "user", userId, null);
         return toDto(u, true);
     }
@@ -121,6 +121,17 @@ public class UserAdminService {
                 Map.of("reason", reason.name(), "note", cleanNote == null ? "" : cleanNote, "link", "/"));
         audit.log(adminId, "ACCOUNT_REJECT", "user", userId, Map.of("reason", reason.name(), "note", cleanNote == null ? "" : cleanNote));
         return toDto(u, true);
+    }
+
+    /** What the user can do now: job seekers start searching; a referrer still needing the LinkedIn check is sent there. */
+    private Map<String, Object> approvedNextStep(Long userId) {
+        boolean candidate = candidates.existsById(userId);
+        com.insider.referral.profile.ReferrerProfile ref = referrers.findById(userId).orElse(null);
+        if (ref != null && !ref.isVerified()) {
+            return Map.of("variant", candidate ? "BOTH_VERIFY" : "REFERRER_VERIFY", "link", "/referrer/verification");
+        }
+        if (ref != null) return Map.of("variant", candidate ? "BOTH" : "REFERRER", "link", candidate ? "/opportunities" : "/referrer/requests");
+        return Map.of("variant", "CANDIDATE", "link", "/opportunities");
     }
 
     public AdminUserDto get(Long userId) {
@@ -173,6 +184,7 @@ public class UserAdminService {
         u.setBlockedAt(null);
         u.setBlockedReason(null);
         blacklist.deleteByUserId(userId);
+        notifications.notify(userId, NotificationType.ACCOUNT_UNBLOCKED, Map.of("link", "/"));
         audit.log(adminId, "USER_UNBLOCK", "user", userId, null);
         return toDto(u, true);
     }

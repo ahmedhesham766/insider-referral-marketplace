@@ -30,6 +30,7 @@ class AuthHardeningIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @MockBean StorageService storage;
+    @Autowired javax.sql.DataSource dataSource;
 
     private MockHttpServletResponse register(String email, String linkedin, boolean mobile) throws Exception {
         var req = post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
@@ -55,8 +56,19 @@ class AuthHardeningIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").isNotEmpty()).andReturn().getResponse();
         assertThat(refreshed.getHeader("Set-Cookie")).doesNotContain(token);
 
-        // reusing the rotated cookie is treated as theft
+        String newer = refreshed.getHeader("Set-Cookie").substring("ir_refresh=".length(), refreshed.getHeader("Set-Cookie").indexOf(';'));
+
+        // the same browser refreshing twice at once (two tabs, a reload): the just-rotated cookie still works
+        mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("ir_refresh", token))).andExpect(status().isOk());
+
+        // reusing it later is treated as theft: every session of that user ends, the newer one too
+        try (var c = dataSource.getConnection();
+             var st = c.prepareStatement("update refresh_tokens set rotated_at = now() - interval '5 minutes' where rotated_at is not null"
+                     + " and user_id = (select id from users where email = 'web@hard.test')")) {
+            st.executeUpdate();
+        }
         mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("ir_refresh", token))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("ir_refresh", newer))).andExpect(status().isUnauthorized());
         // no cookie, no body -> 401, not 500
         mvc.perform(post("/api/v1/auth/refresh")).andExpect(status().isUnauthorized());
         // logout without an access token clears the cookie

@@ -15,6 +15,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByLinkedinUrl(String linkedinUrl);
     boolean existsByRole(Role role);
 
+    @Query("select u.id from User u where u.role = com.insider.referral.user.Role.ADMIN and u.status = com.insider.referral.user.User.Status.ACTIVE")
+    List<Long> findActiveAdminIds();
+
     @Query("""
            select u from User u
            where (:role is null

@@ -18,7 +18,7 @@ interface Row { n: AppNotification; text: string; link?: string; }
       </div>
       @if (rows().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
       @for (r of rows(); track r.n.id) {
-        <button class="card" style="text-align:start;color:inherit;display:block;width:100%"
+        <button class="card" style="text-align:start;color:inherit;display:block;width:100%;white-space:normal;height:auto"
                 [style.background]="r.n.readAt ? 'var(--surface)' : 'var(--brand-soft)'" (click)="open(r)">
           <div>{{ r.text }}</div>
           <div class="muted small">{{ i18n.date(r.n.createdAt) }}</div>
@@ -42,7 +42,10 @@ export class NotificationsComponent implements OnInit {
     let p: Record<string, unknown> = {};
     try { p = JSON.parse(n.payloadJson); } catch { /* keep empty */ }
     if (typeof p['to'] === 'string') p['toLabel'] = this.i18n.t('status.' + p['to']);
-    const key = 'notif.' + n.type;
+    // some notifications come in variants (e.g. what to do next after approval)
+    const base = 'notif.' + n.type;
+    const variant = typeof p['variant'] === 'string' ? base + '.' + p['variant'] : '';
+    const key = variant && this.i18n.has(variant) ? variant : base;
     return { n, text: this.i18n.t(this.i18n.has(key) ? key : 'notif.default', p), link: p['link'] as string | undefined };
   }
 

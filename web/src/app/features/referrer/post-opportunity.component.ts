@@ -76,7 +76,7 @@ import { ROLE_CATEGORIES, SENIORITIES, Toast } from '../../shared/shared';
         @if (preview(); as pv) {
           <p class="muted small">{{ 'post.net' | t: { direct: pv.directNet, platform: pv.platformNet } }}</p>
         }
-        <button type="submit" [disabled]="form.invalid || busy()">{{ 'common.submit' | t }}</button>
+        <button type="submit" [disabled]="busy()">{{ 'common.submit' | t }}</button>
       </form>
     </main>`,
 })
@@ -131,6 +131,7 @@ export class PostOpportunityComponent implements OnInit {
   }
 
   submit() {
+    if (this.form.invalid) { this.form.markAllAsTouched(); this.toast.err(this.i18n.t('common.fixForm')); return; }
     this.busy.set(true);
     this.existingId.set(null);
     const v = this.form.getRawValue();

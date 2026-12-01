@@ -149,6 +149,7 @@ class Phases5to7IntegrationTest {
         long commissionProof = upload(direct.token, "PROOF", "png");
         post(direct.token, "/api/v1/referrer/commissions/" + dueId + "/proof", Map.of("fileId", commissionProof))
                 .andExpect(jsonPath("$.status").value("PROOF_UPLOADED"));
+        assertThat(body(get(admin, "/api/v1/notifications")).toString()).contains("ADMIN_COMMISSION_TO_CONFIRM");
         post(admin, "/api/v1/admin/commissions/" + dueId + "/confirm", Map.of()).andExpect(jsonPath("$.status").value("CONFIRMED"));
         // The referrer's commission transfer stays between referrer and platform (could de-anonymize them).
         assertThat(body(get(cand.token, "/api/v1/requests/" + req + "/proofs")).toString()).doesNotContain("COMMISSION");
@@ -201,6 +202,7 @@ class Phases5to7IntegrationTest {
         post(cand3.token, "/api/v1/requests/" + req3 + "/payment/mark-paid", Map.of("fileId", upload(cand3.token, "PROOF", "png")))
                 .andExpect(status().isOk());
         long paymentId = pay3.get("id").asLong();
+        assertThat(body(get(admin, "/api/v1/notifications")).toString()).contains("ADMIN_PAYMENT_TO_CONFIRM");
         assertThat(body(get(admin, "/api/v1/admin/payments?status=MARKED_PAID&mode=PLATFORM")).toString()).contains("\"id\":" + paymentId);
         post(admin, "/api/v1/admin/payments/" + paymentId + "/confirm", Map.of()).andExpect(jsonPath("$.status").value("CONFIRMED"));
         post(admin, "/api/v1/admin/payments/" + paymentId + "/payout", Map.of("reference", "IPN-778899"))
@@ -217,6 +219,8 @@ class Phases5to7IntegrationTest {
                 Map.of("reason", "ABUSE", "description", "Insulting messages", "attachmentFileIds", List.of(upload(platform.token, "PROOF", "png"))))
                 .andExpect(status().isCreated())).get("id").asLong();
         assertThat(body(get(admin, "/api/v1/admin/reports")).toString()).contains("\"id\":" + reportId);
+        assertThat(body(get(admin, "/api/v1/notifications")).toString()).contains("ADMIN_NEW_REPORT");
+        assertThat(body(get(cand4.token, "/api/v1/notifications")).toString()).contains("REPORT_OPENED");   // the other side is told
         post(cand4.token, "/api/v1/admin/reports/" + reportId + "/resolve", Map.of("action", "DISMISS")).andExpect(status().isForbidden());
 
         // Also give cand4 a pending request elsewhere so the block has something to cancel.

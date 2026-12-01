@@ -36,7 +36,7 @@ import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
         <label>{{ 'auth.linkedin' | t }}
           <input type="url" formControlName="linkedinUrl" placeholder="https://www.linkedin.com/in/your-name" dir="ltr">
         </label>
-        <button type="submit" [disabled]="form.invalid || busy()">{{ 'nav.register' | t }}</button>
+        <button type="submit" [disabled]="busy()">{{ 'nav.register' | t }}</button>
         @if (!g.pending()) { <app-google-button (credential)="google($event)" /> }
         <p class="muted small">{{ 'auth.haveAccount' | t }} <a routerLink="/login">{{ 'nav.login' | t }}</a></p>
       </form>
@@ -88,6 +88,7 @@ export class RegisterComponent {
   }
 
   submit() {
+    if (this.form.invalid) { this.form.markAllAsTouched(); this.error.set(this.i18n.t('common.fixForm')); return; }
     this.busy.set(true);
     this.error.set('');
     const v = this.form.getRawValue();

@@ -120,7 +120,7 @@ public class ProfileService {
 
     public List<InterestDto> interests(Long userId) {
         return interests.findByUserId(userId).stream()
-                .map(i -> new InterestDto(i.getRoleCategory(), i.getCompanyId(), i.getSeniority(), i.getLocation()))
+                .map(i -> new InterestDto(i.getRoleCategory(), i.getCompanyId(), i.getSeniority(), i.getLocation(), i.getKeyword()))
                 .toList();
     }
 
@@ -128,8 +128,12 @@ public class ProfileService {
     public List<InterestDto> replaceInterests(Long userId, List<InterestDto> list) {
         interests.deleteByUserId(userId);
         for (InterestDto d : list) {
-            if (d.roleCategory() == null && d.companyId() == null) {
-                throw ApiException.badRequest("INTEREST_EMPTY", "Each interest needs a role category or a company");
+            String keyword = d.keyword() == null || d.keyword().isBlank() ? null : d.keyword().trim().replaceAll("\\s+", " ");
+            if (keyword != null && !keyword.matches("[\\p{L}\\p{N}][\\p{L}\\p{N} .+#/-]{0,39}")) {
+                throw ApiException.badRequest("INVALID_KEYWORD", "Use letters, numbers and . + # / - only");
+            }
+            if (d.roleCategory() == null && d.companyId() == null && keyword == null) {
+                throw ApiException.badRequest("INTEREST_EMPTY", "Each alert needs a role, a company or a technology");
             }
             if (d.companyId() != null && !companies.existsById(d.companyId())) throw ApiException.notFound("Company");
             CandidateInterest i = new CandidateInterest();
@@ -138,6 +142,7 @@ public class ProfileService {
             i.setCompanyId(d.companyId());
             i.setSeniority(d.seniority());
             i.setLocation(d.location());
+            i.setKeyword(keyword);
             interests.save(i);
         }
         return interests(userId);

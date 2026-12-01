@@ -98,6 +98,9 @@ public class VerificationService {
         v.setCreatedAt(now);
         v.setExpiresAt(now.plus(Duration.ofHours(settings.getInt(SettingKey.VERIFICATION_OTP_TTL_HOURS))));
         repo.save(v);
+        notifications.notifyAdmins(NotificationType.ADMIN_VERIFICATION_TO_REVIEW, Map.of("name", p.getFullName(),
+                "company", company.getName(), "newCompany", company.getStatus() == Company.Status.PENDING,
+                "link", "/admin/verifications"));
 
         p.setCompanyId(company.getId());
         p.setRoleTitle(v.getRoleTitle());

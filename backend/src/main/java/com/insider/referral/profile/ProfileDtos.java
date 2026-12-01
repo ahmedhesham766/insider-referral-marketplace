@@ -23,8 +23,10 @@ public final class ProfileDtos {
     /** Real name and photo, the same as on LinkedIn. */
     public record UpdateCandidateProfile(@Size(min = 1, max = 255) String fullName, Long photoFileId) {}
 
+    /** A job alert: every field that is set must match; at least role, company or keyword is set. */
     public record InterestDto(@Size(max = 64) String roleCategory, Long companyId,
-                              @Size(max = 32) String seniority, @Size(max = 128) String location) {}
+                              @Size(max = 32) String seniority, @Size(max = 128) String location,
+                              @Size(max = 40) String keyword) {}
 
     public record ReplaceInterests(@NotNull @Size(max = 20) List<@Valid InterestDto> interests) {}
 

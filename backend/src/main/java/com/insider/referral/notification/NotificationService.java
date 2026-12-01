@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.insider.referral.common.ApiException;
+import com.insider.referral.user.UserRepository;
 
 @Service
 public class NotificationService {
@@ -25,8 +26,11 @@ public class NotificationService {
     private final ApplicationEventPublisher events;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final UserRepository users;
 
-    public NotificationService(NotificationRepository repo, ApplicationEventPublisher events, ObjectMapper mapper, Clock clock) {
+    public NotificationService(NotificationRepository repo, ApplicationEventPublisher events, ObjectMapper mapper, Clock clock,
+                               UserRepository users) {
+        this.users = users;
         this.repo = repo;
         this.events = events;
         this.mapper = mapper;
@@ -84,6 +88,15 @@ public class NotificationService {
     @Transactional
     public void markGroupRead(Long userId, String groupKey) {
         repo.markGroupRead(userId, groupKey, Instant.now(clock));
+    }
+
+    /**
+     * New work for the admins (an account to review, a report, a payment to confirm). One notification per kind
+     * while unread: the next one updates it ("3 accounts waiting") instead of piling up.
+     */
+    @Transactional
+    public void notifyAdmins(NotificationType type, Map<String, Object> payload) {
+        for (Long admin : users.findActiveAdminIds()) notifyGrouped(admin, type, "admin:" + type.name(), payload);
     }
 
     @Transactional

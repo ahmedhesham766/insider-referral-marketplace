@@ -16,7 +16,7 @@ import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
         @if (error()) { <div class="notice bad">{{ error() }}</div> }
         <label>{{ 'auth.email' | t }} <input type="email" formControlName="email" autocomplete="email" dir="ltr"></label>
         <label>{{ 'auth.password' | t }} <input type="password" formControlName="password" autocomplete="current-password"></label>
-        <button type="submit" [disabled]="form.invalid || busy()">{{ 'nav.login' | t }}</button>
+        <button type="submit" [disabled]="busy()">{{ 'nav.login' | t }}</button>
         <app-google-button (credential)="google($event)" />
         <p class="muted small">{{ 'auth.noAccount' | t }} <a routerLink="/register">{{ 'nav.register' | t }}</a></p>
       </form>
@@ -44,6 +44,7 @@ export class LoginComponent {
   }
 
   submit() {
+    if (this.form.invalid) { this.form.markAllAsTouched(); this.error.set(this.i18n.t('common.fixForm')); return; }
     this.busy.set(true);
     this.error.set('');
     const { email, password } = this.form.getRawValue();

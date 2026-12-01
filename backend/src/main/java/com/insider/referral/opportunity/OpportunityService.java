@@ -120,10 +120,18 @@ public class OpportunityService {
 
         java.util.Set<Long> skip = new java.util.HashSet<>(colleagues);
         skip.add(posterId);
-        List<Long> candidates = interests.findMatchingCandidates(o.getRoleCategory(), o.getCompanyId(), o.getSeniority(), o.getLocation())
-                .stream().filter(id -> !skip.contains(id)).toList();
+        String text = (o.getTitle() + " " + (o.getDescription() == null ? "" : o.getDescription()));
+        List<Long> candidates = interests.findMatching(o.getRoleCategory(), o.getCompanyId(), o.getSeniority(), o.getLocation())
+                .stream().filter(i -> i.getKeyword() == null || mentions(text, i.getKeyword()))
+                .map(i -> i.getUserId()).distinct().filter(id -> !skip.contains(id)).toList();
         notifications.notifyAll(candidates, NotificationType.NEW_OPPORTUNITY_MATCH, Map.of("opportunityId", o.getId(),
                 "title", o.getTitle(), "company", company, "link", "/opportunities/" + o.getId()));
+    }
+
+    /** Whole word, any case: "java" matches "Java developer" but not "JavaScript". */
+    static boolean mentions(String text, String keyword) {
+        return java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(keyword) + "(?![\\p{L}\\p{N}])",
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE).matcher(text).find();
     }
 
     private java.time.LocalDate today() {

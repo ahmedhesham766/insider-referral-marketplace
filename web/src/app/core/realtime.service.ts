@@ -33,7 +33,7 @@ export class Realtime {
 
   constructor() {
     effect(() => {
-      const loggedIn = this.auth.loggedIn() && this.auth.role() !== 'ADMIN';
+      const loggedIn = this.auth.loggedIn();   // admins too: live notification badge
       if (loggedIn) this.start();
       else this.stop();
     });

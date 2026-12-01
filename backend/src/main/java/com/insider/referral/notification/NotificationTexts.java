@@ -15,7 +15,14 @@ public final class NotificationTexts {
 
     private static final Map<NotificationType, Text> TEXTS = Map.ofEntries(
             Map.entry(NotificationType.ACCOUNT_APPROVED, new Text("Your account is approved",
-                    "Welcome aboard! Your account was reviewed and approved.")),
+                    "Welcome aboard! Your account was reviewed and approved. {nextStep}")),
+            Map.entry(NotificationType.ACCOUNT_UNBLOCKED, new Text("Your account is active again", "You can log in and use Insider Referral again.")),
+            Map.entry(NotificationType.REPORT_OPENED, new Text("A report was opened", "A report was opened on request #{requestId}. Our team will review it and may contact you.")),
+            Map.entry(NotificationType.ADMIN_ACCOUNT_TO_REVIEW, new Text("Accounts to review", "Accounts waiting for review: {count}. Latest: {name}.")),
+            Map.entry(NotificationType.ADMIN_VERIFICATION_TO_REVIEW, new Text("LinkedIn checks to review", "LinkedIn checks waiting: {count}. Latest: {name} at {company}.")),
+            Map.entry(NotificationType.ADMIN_NEW_REPORT, new Text("New reports", "Open reports to look at: {count}. Latest on request #{requestId}.")),
+            Map.entry(NotificationType.ADMIN_PAYMENT_TO_CONFIRM, new Text("Payments to confirm", "Payments to confirm on the platform account: {count}. Latest: {amount} EGP for request #{requestId}.")),
+            Map.entry(NotificationType.ADMIN_COMMISSION_TO_CONFIRM, new Text("Commissions to confirm", "Commission proofs to check: {count}. Latest: {amount} EGP for request #{requestId}.")),
             Map.entry(NotificationType.ACCOUNT_REJECTED, new Text("Your account needs changes",
                     "Your account wasn't approved: {reasonLabel}. {note} Update your profile and ask for a review again.")),
             Map.entry(NotificationType.NEW_OPPORTUNITY_MATCH, new Text("A new opportunity for you", "{title} at {company}")),
@@ -63,6 +70,13 @@ public final class NotificationTexts {
             "FAKE_ACCOUNT", "the account doesn't look genuine",
             "OTHER", "see the note");
 
+    private static final Map<String, String> NEXT_STEP = Map.of(
+            "CANDIDATE", "You can now search opportunities and ask insiders for referrals.",
+            "REFERRER", "You can now post opportunities and accept requests.",
+            "REFERRER_VERIFY", "Next: verify your company with the LinkedIn code to start referring.",
+            "BOTH", "You can now ask for referrals and refer others.",
+            "BOTH_VERIFY", "You can now ask for referrals. To refer others, verify your company first.");
+
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)}");
 
     public static String title(NotificationType type) {
@@ -79,6 +93,7 @@ public final class NotificationTexts {
             String key = m.group(1);
             Object v = key.equals("toLabel")
                     ? STATUS.getOrDefault(String.valueOf(payload.get("to")), String.valueOf(payload.get("to")))
+                    : key.equals("nextStep") ? NEXT_STEP.getOrDefault(String.valueOf(payload.get("variant")), "")
                     : key.equals("reasonLabel")
                     ? REJECT_REASON.getOrDefault(String.valueOf(payload.get("reason")), String.valueOf(payload.get("reason")))
                     : payload.get(key);

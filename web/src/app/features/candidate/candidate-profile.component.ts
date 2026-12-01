@@ -63,6 +63,8 @@ import { ROLE_CATEGORIES, SENIORITIES, Toast, SkeletonComponent } from '../../sh
                 <option [ngValue]="null">{{ 'candidate.anyCompany' | t }}</option>
                 @for (c of companies(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
               </select>
+              <input [(ngModel)]="it.keyword" [name]="'kw' + $index" maxlength="40" style="max-width:190px"
+                     [placeholder]="'candidate.keywordPlaceholder' | t" [attr.aria-label]="'candidate.keyword' | t">
               <select [(ngModel)]="it.seniority" [name]="'se' + $index">
                 <option [ngValue]="null">{{ 'opp.allSeniority' | t }}</option>
                 @for (s of seniorities; track s) { <option [ngValue]="s">{{ 'seniority.' + s | t }}</option> }
@@ -97,7 +99,7 @@ export class CandidateProfileComponent implements OnInit {
   ngOnInit() {
     this.api.candidateProfile().subscribe(p => { this.profile.set(p); this.fullName = p.fullName; });
     this.api.points().subscribe(p => this.points.set(p));
-    this.api.interests().subscribe(l => (this.interests = l.map(i => ({ roleCategory: null, companyId: null, seniority: null, ...i }))));
+    this.api.interests().subscribe(l => (this.interests = l.map(i => ({ roleCategory: null, companyId: null, seniority: null, keyword: null, ...i }))));
     this.api.companies().subscribe(c => this.companies.set(c));
   }
 
@@ -122,10 +124,11 @@ export class CandidateProfileComponent implements OnInit {
     });
   }
 
-  addInterest() { this.interests.push({ roleCategory: null, companyId: null, seniority: null }); }
+  addInterest() { this.interests.push({ roleCategory: null, companyId: null, seniority: null, keyword: null }); }
 
   saveInterests() {
-    const list = this.interests.filter(i => i.roleCategory || i.companyId);
+    const list = this.interests.map(i => ({ ...i, keyword: i.keyword?.trim() || null }))
+      .filter(i => i.roleCategory || i.companyId || i.keyword);
     this.api.replaceInterests(list).subscribe({
       next: l => { this.interests = l; this.toast.ok(this.i18n.t('common.saved')); },
       error: e => this.toast.err(this.i18n.error(e)),

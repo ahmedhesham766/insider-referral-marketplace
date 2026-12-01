@@ -38,6 +38,7 @@ public class AuthService {
     private final GoogleTokenVerifier google;
     private final Clock clock;
     private final Duration refreshTtl;
+    private final com.insider.referral.notification.NotificationService notifications;
     /** Development / tests: new accounts are approved right away instead of waiting for an admin. */
     @Value("${app.accounts.auto-approve:false}")
     private boolean autoApprove;
@@ -46,7 +47,9 @@ public class AuthService {
                        CandidateProfileRepository candidates,
                        ReferrerProfileRepository referrers, PasswordEncoder encoder, JwtService jwt,
                        SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google, Clock clock,
-                       @Value("${app.jwt.refresh-ttl}") Duration refreshTtl) {
+                       @Value("${app.jwt.refresh-ttl}") Duration refreshTtl,
+                       com.insider.referral.notification.NotificationService notifications) {
+        this.notifications = notifications;
         this.users = users;
         this.blacklist = blacklist;
         this.refreshTokens = refreshTokens;
@@ -121,6 +124,7 @@ public class AuthService {
 
         createProfile(u.getId(), role, fullName, now);
         if (bothRoles) createProfile(u.getId(), role == Role.CANDIDATE ? Role.REFERRER : Role.CANDIDATE, fullName, now);
+        if (!autoApprove) adminReview(fullName.trim(), false);
         return u;
     }
 
@@ -154,20 +158,32 @@ public class AuthService {
         return issueTokens(u);
     }
 
+    /** How long a just-rotated refresh token still works (parallel refreshes from one browser). */
+    static final Duration REUSE_GRACE = Duration.ofSeconds(30);
+
     /** Refresh tokens rotate: the old one is revoked on every use. */
-    @Transactional
+    // noRollbackFor: revoking every session on reuse must stick even though the call then fails with 401
+    @Transactional(noRollbackFor = ApiException.class)
     public TokenResponse refresh(String refreshToken) {
         RefreshToken t = refreshTokens.findByTokenHash(Hashing.sha256(refreshToken))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_REFRESH_TOKEN", "Invalid refresh token"));
+        Instant now = Instant.now(clock);
         if (t.isRevoked()) {
-            // Reuse of a rotated token: assume theft, kill every session of that user.
-            refreshTokens.revokeAllForUser(t.getUserId());
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_REFRESH_TOKEN", "Invalid refresh token");
+            // The same browser often refreshes twice at once (several tabs, parallel calls after a reload): a token
+            // rotated a moment ago still works. Later reuse means it was copied: end every session of that user.
+            boolean justRotated = t.getRotatedAt() != null && t.getRotatedAt().plus(REUSE_GRACE).isAfter(now);
+            if (!justRotated) {
+                refreshTokens.revokeAllForUser(t.getUserId());
+                throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_REFRESH_TOKEN", "Invalid refresh token");
+            }
         }
-        if (t.getExpiresAt().isBefore(Instant.now(clock))) {
+        if (t.getExpiresAt().isBefore(now)) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_REFRESH_TOKEN", "Refresh token expired");
         }
-        t.setRevoked(true);
+        if (!t.isRevoked()) {
+            t.setRevoked(true);
+            t.setRotatedAt(now);
+        }
         User u = users.findById(t.getUserId()).orElseThrow(() -> ApiException.notFound("User"));
         requireActive(u);
         // keep acting as the same role the session had
@@ -193,7 +209,15 @@ public class AuthService {
             throw ApiException.conflict("NOT_REJECTED", "Your account is not rejected");
         }
         u.setApprovalStatus(User.Approval.PENDING);
+        String name = candidates.findById(userId).map(c -> c.getFullName())
+                .or(() -> referrers.findById(userId).map(r -> r.getFullName())).orElse(u.getEmail());
+        adminReview(name, true);
         return MeResponse.of(u, activeRole, rolesOf(u));
+    }
+
+    private void adminReview(String name, boolean again) {
+        notifications.notifyAdmins(com.insider.referral.notification.NotificationType.ADMIN_ACCOUNT_TO_REVIEW,
+                java.util.Map.of("name", name, "again", again, "link", "/admin/users"));
     }
 
     public MeResponse me(Long userId, Role activeRole) {

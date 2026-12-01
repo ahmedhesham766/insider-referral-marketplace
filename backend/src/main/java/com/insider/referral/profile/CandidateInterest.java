@@ -16,4 +16,6 @@ public class CandidateInterest {
     private Long companyId;
     private String seniority;
     private String location;
+    /** A technology or keyword (Java, React, SAP…) found in the title or description. */
+    private String keyword;
 }

@@ -14,15 +14,21 @@ public interface CandidateInterestRepository extends JpaRepository<CandidateInte
     void deleteByUserId(Long userId);
 
     /**
-     * Candidates to notify about a new opportunity (spec 4.4): role category and/or company match;
-     * optional seniority and location narrow it (an interest without them matches anything).
+     * Alerts that may match a new opportunity (spec 4.4): every field the alert sets must match (Backend + Nokia
+     * means backend roles at Nokia); unset fields match anything. Keywords are checked by the caller
+     * (whole words in the title and description). Only active, approved job seekers.
      */
     @Query("""
-           select distinct i.userId from CandidateInterest i
-           where (i.roleCategory = :roleCategory or i.companyId = :companyId)
+           select i from CandidateInterest i
+           where (i.roleCategory is null or i.roleCategory = :roleCategory)
+             and (i.companyId is null or i.companyId = :companyId)
+             and (i.roleCategory is not null or i.companyId is not null or i.keyword is not null)
              and (i.seniority is null or :seniority is null or i.seniority = :seniority)
              and (i.location is null or i.location = '' or cast(:location as string) is null
                   or lower(cast(:location as string)) like lower(concat('%', i.location, '%')))
+             and exists (select 1 from User u where u.id = i.userId
+                         and u.status = com.insider.referral.user.User.Status.ACTIVE
+                         and u.approvalStatus = com.insider.referral.user.User.Approval.APPROVED)
            """)
-    List<Long> findMatchingCandidates(String roleCategory, Long companyId, String seniority, String location);
+    List<CandidateInterest> findMatching(String roleCategory, Long companyId, String seniority, String location);
 }

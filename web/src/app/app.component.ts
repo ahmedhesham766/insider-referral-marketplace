@@ -110,6 +110,9 @@ import { Realtime } from './core/realtime.service';
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>
               @if (chatUnread() > 0) { <span class="count">{{ chatUnread() > 99 ? '99+' : chatUnread() }}</span> }
             </a>
+          }
+          @if (auth.loggedIn()) {
+            <!-- everyone, admins too: they hear about accounts, checks, reports and payments waiting -->
             <a class="iconbtn" routerLink="/notifications" routerLinkActive="active" [attr.aria-label]="'nav.notifications' | t" [title]="'nav.notifications' | t">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
               @if (unread() > 0) { <span class="count">{{ unread() > 99 ? '99+' : unread() }}</span> }
@@ -231,11 +234,13 @@ export class AppComponent {
       this.realtime.notifications$, this.realtime.chat$, this.realtime.readLocally$, this.realtime.reconnected$).pipe(
       startWith(0),
       debounceTime(300),
-      filter(() => this.auth.loggedIn() && this.auth.user()?.role !== 'ADMIN'),
+      filter(() => this.auth.loggedIn()),
       takeUntilDestroyed(this.destroyRef),
     );
     refresh$.pipe(switchMap(() => this.api.unreadCount())).subscribe({ next: r => this.unread.set(r.count), error: () => {} });
-    refresh$.pipe(switchMap(() => this.api.chatUnread())).subscribe({ next: r => this.chatUnread.set(r.count), error: () => {} });
+    // admins have no chats of their own
+    refresh$.pipe(filter(() => this.auth.user()?.role !== 'ADMIN'), switchMap(() => this.api.chatUnread()))
+      .subscribe({ next: r => this.chatUnread.set(r.count), error: () => {} });
     effect(() => { if (!this.auth.loggedIn()) { this.unread.set(0); this.chatUnread.set(0); } });
     // menus close when you go somewhere
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef))

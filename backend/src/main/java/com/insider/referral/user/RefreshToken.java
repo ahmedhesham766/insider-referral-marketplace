@@ -17,6 +17,8 @@ public class RefreshToken {
     private String tokenHash;
     private Instant expiresAt;
     private boolean revoked;
+    /** Set when exchanged for a new token (not on logout); see AuthService.refresh. */
+    private Instant rotatedAt;
     /** The role this session acts as (a user may hold both CANDIDATE and REFERRER). */
     @Enumerated(EnumType.STRING)
     private Role role;
